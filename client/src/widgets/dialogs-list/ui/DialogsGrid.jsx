@@ -48,7 +48,7 @@ export const DialogsGrid = ({
       onRetry={onRetry}
     >
       <ul className={styles.dialogsList}>
-        {dialogs.map(({ user, lastMessage }) => {
+        {dialogs.map(({ user, lastMessage, unreadCount }) => {
           return (
             <li key={user.id}>
               <Dialog
@@ -56,6 +56,7 @@ export const DialogsGrid = ({
                 isActive={selectedUserId === user.id}
                 onSelect={onSelect}
                 lastMessage={lastMessage}
+                unreadCount={unreadCount}
               />
             </li>
           );

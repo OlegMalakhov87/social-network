@@ -111,7 +111,7 @@ const messageService = {
           isRead: d.isRead,
           isOwn,
         },
-        unreadCount: isOwn ? 0 : unreadMap.get(interlocutorId) || 0,
+        unreadCount: unreadMap.get(interlocutorId) ?? 0,
       };
     });
 

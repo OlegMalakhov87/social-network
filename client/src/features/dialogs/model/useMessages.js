@@ -158,7 +158,7 @@ export function useMessages({ partnerId = null }) {
       )
       .map((m) => m.id);
 
-    if (unreadIds.length === 0) return;
+    if (unreadIds.length === 0) return false;
 
     unreadIds.forEach((id) => readIdsRef.current.add(id));
 
@@ -167,10 +167,12 @@ export function useMessages({ partnerId = null }) {
       setMessagesItems((prev) =>
         prev.map((m) => (unreadIds.includes(m.id) ? { ...m, isRead: true } : m))
       );
+      return true;
     } catch (err) {
       // Откатывает отметку, если сервер не подтвердил прочтение.
       unreadIds.forEach((id) => readIdsRef.current.delete(id));
       console.error('Ошибка отметки прочтения:', err);
+      return false;
     }
   }, [messagesItems, setMessagesItems, partnerId, currentUserId]);
 

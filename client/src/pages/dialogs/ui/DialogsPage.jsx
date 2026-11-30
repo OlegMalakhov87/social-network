@@ -110,6 +110,19 @@ export const DialogsPage = () => {
   }, [selectedUser?.id, sendSharedEntity]);
 
   /**
+   * Cообщает вызывающему коду, действительно ли успешно выполнилась операция прочтения.
+   *
+   * @returns {void}
+   */
+  const handleMarkAsRead = useCallback(async () => {
+    const marked = await markAsRead();
+
+    if (marked) {
+      await refetchDialogs();
+    }
+  }, [markAsRead, refetchDialogs]);
+
+  /**
    * Выбирает собеседника и открывает диалог.
    *
    * @param {Object} user - Данные собеседника
@@ -197,7 +210,7 @@ export const DialogsPage = () => {
               onToggleLike={toggleLike}
               onBack={handleBack}
               onPlayMedia={handleOpenVideo}
-              markAsRead={markAsRead}
+              markAsRead={handleMarkAsRead}
               onClearChat={clearChat}
               partnerOnline={partnerOnline}
             />
