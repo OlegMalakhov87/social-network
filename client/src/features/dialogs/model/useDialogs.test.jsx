@@ -2,7 +2,10 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
-import { publishNewMessage } from '../../../entities/dialog/lib/messageEvents';
+import {
+  publishMessagesRead,
+  publishNewMessage,
+} from '../../../entities/dialog/lib/messageEvents';
 import { useInfiniteScroll } from '../../../shared/hooks';
 
 import { useDialogs } from './useDialogs';
@@ -92,6 +95,32 @@ describe('useDialogs', () => {
         senderId: 10,
         receiverId: 42,
         content: 'Новое сообщение',
+      });
+    });
+
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  test('обновляет список после прочтения в другой вкладке', () => {
+    renderUseDialogs();
+
+    act(() => {
+      publishMessagesRead({
+        readerId: 42,
+        messageIds: [10, 11],
+      });
+    });
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('не обновляет список при прочтении другим пользователем', () => {
+    renderUseDialogs();
+
+    act(() => {
+      publishMessagesRead({
+        readerId: 7,
+        messageIds: [10],
       });
     });
 

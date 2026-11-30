@@ -104,28 +104,40 @@ export function useMessages({ partnerId = null }) {
     });
   }, [currentUserId, partnerId, setMessagesItems]);
 
-  // Подписывается на новые непрочитанные сообщения. Соединение WebSocket держит приложение.
+  // Подписывается на новые непрочитанные сообщения, синхронизируем их состояние для разных вкладок.
+  // Соединение WebSocket держит приложение.
   useEffect(() => {
     if (!currentUserId || !partnerId) return;
 
     return subscribeMessagesRead((receipt) => {
       if (
-        receipt?.readerId !== partnerId ||
-        !Array.isArray(receipt.messageIds) ||
+        !Array.isArray(receipt?.messageIds) ||
         receipt.messageIds.length === 0
       ) {
         return;
       }
 
+      const readByPartner = receipt.readerId === partnerId;
+      const readByMe = receipt.readerId === currentUserId;
+
+      if (!readByPartner && !readByMe) return;
+
       const readIds = new Set(receipt.messageIds);
 
       setMessagesItems((prev) =>
         prev.map((message) => {
-          const shouldMarkAsRead =
+          const isOutgoing =
             message.senderId === currentUserId &&
-            message.receiverId === partnerId &&
+            message.receiverId === partnerId;
+
+          const isIncoming =
+            message.senderId === partnerId &&
+            message.receiverId === currentUserId;
+
+          const shouldMarkAsRead =
             readIds.has(message.id) &&
-            !message.isRead;
+            !message.isRead &&
+            ((readByPartner && isOutgoing) || (readByMe && isIncoming));
 
           return shouldMarkAsRead ? { ...message, isRead: true } : message;
         })

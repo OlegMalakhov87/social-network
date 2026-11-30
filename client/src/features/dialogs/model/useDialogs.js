@@ -5,6 +5,7 @@ import { selectUser } from '../../../entities/auth';
 import {
   fetchDialogsApi,
   normalizeDialogs,
+  subscribeMessagesRead,
   subscribeNewMessage,
 } from '../../../entities/dialog';
 import { useOnline } from '../../../features/users';
@@ -73,6 +74,23 @@ export function useDialogs({ searchQuery = '' }) {
 
     return subscribeNewMessage((message) => {
       if (message.receiverId !== currentUserId) return;
+
+      void refetch();
+    });
+  }, [currentUserId, refetch]);
+
+  // Обновляет счетчик непрочитанных сообщений в списке диалогов после получения входящего сообщения.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeMessagesRead((receipt) => {
+      if (
+        receipt?.readerId !== currentUserId ||
+        !Array.isArray(receipt.messageIds) ||
+        receipt.messageIds.length === 0
+      ) {
+        return;
+      }
 
       void refetch();
     });

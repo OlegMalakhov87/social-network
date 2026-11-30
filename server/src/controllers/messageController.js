@@ -158,6 +158,23 @@ const messageController = {
           console.error('Ошибка уведомления о прочтении:', error);
         });
       }
+
+      const updatedIds = readReceipts.flatMap(({ messageIds }) => messageIds);
+
+      if (updatedIds.length > 0) {
+        void notifyUser(currentUserId, {
+          type: 'messages_read',
+          data: {
+            readerId: currentUserId,
+            messageIds: updatedIds,
+          },
+        }).catch((error) => {
+          console.error(
+            'Ошибка синхронизации прочтения между вкладками:',
+            error
+          );
+        });
+      }
     } catch (error) {
       next(error);
     }
