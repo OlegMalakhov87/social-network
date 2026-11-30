@@ -1,3 +1,5 @@
+import { parseSharedEntity } from '../../../shared/utils';
+
 /**
  * Приводит сообщение к формату карточки.
  *
@@ -24,5 +26,7 @@ export const normalizeMessages = (raw) => {
 
     likesCount: raw.likesCount ?? 0,
     isLiked: raw.isLiked ?? false,
+
+    sharedEntity: parseSharedEntity(raw.content),
   };
 };
