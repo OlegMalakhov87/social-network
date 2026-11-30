@@ -1,8 +1,12 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
 import { selectUser } from '../../../entities/auth';
-import { fetchDialogsApi, normalizeDialogs } from '../../../entities/dialog';
+import {
+  fetchDialogsApi,
+  normalizeDialogs,
+  subscribeNewMessage,
+} from '../../../entities/dialog';
 import { useOnline } from '../../../features/users';
 import { useInfiniteScroll } from '../../../shared/hooks';
 import { apiFetchItems } from '../../../shared/lib';
@@ -62,6 +66,17 @@ export function useDialogs({ searchQuery = '' }) {
     },
     deps: scrollDeps,
   });
+
+  // Обновляет список диалогов после получения входящего сообщения.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeNewMessage((message) => {
+      if (message.receiverId !== currentUserId) return;
+
+      void refetch();
+    });
+  }, [currentUserId, refetch]);
 
   const interlocutorIds = useMemo(
     () => [...new Set(dialogsItems.map((d) => d.user.id).filter(Boolean))],
