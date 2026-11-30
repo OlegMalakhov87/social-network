@@ -237,4 +237,77 @@ describe('AppWebSocket', () => {
 
     expect(publishRealtimeReady).toHaveBeenCalledTimes(2);
   });
+
+  test('продолжает переподключаться после пяти неудачных попыток', () => {
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+
+    try {
+      render(<AppWebSocket />);
+
+      for (let i = 0; i < 7; i++) {
+        const ws = MockWebSocket.instances.at(-1);
+
+        act(() => {
+          ws.emitClose(1006);
+          jest.advanceTimersByTime(10000);
+        });
+      }
+
+      expect(MockWebSocket.instances).toHaveLength(8);
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  test('сбрасывает задержку после успешной авторизации', () => {
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+
+    try {
+      render(<AppWebSocket />);
+
+      for (let i = 0; i < 4; i++) {
+        const ws = MockWebSocket.instances.at(-1);
+
+        act(() => {
+          ws.emitClose(1006);
+          jest.advanceTimersByTime(10000);
+        });
+      }
+
+      const ws = MockWebSocket.instances.at(-1);
+
+      act(() => {
+        ws.emitMessage({ type: 'authSuccess' });
+        ws.emitClose(1006);
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(1999);
+      });
+
+      expect(MockWebSocket.instances).toHaveLength(5);
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+
+      expect(MockWebSocket.instances).toHaveLength(6);
+    } finally {
+      randomSpy.mockRestore();
+    }
+  });
+
+  test.each([4001, 4004])(
+    'не переподключается автоматически при коде %i',
+    (code) => {
+      render(<AppWebSocket />);
+
+      act(() => {
+        MockWebSocket.instances[0].emitClose(code);
+        jest.advanceTimersByTime(60000);
+      });
+
+      expect(MockWebSocket.instances).toHaveLength(1);
+    }
+  );
 });

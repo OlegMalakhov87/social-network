@@ -10,7 +10,9 @@ import { publishMessagesRead, publishNewMessage } from '../../entities/dialog';
 import { WS_URL } from '../../shared/config';
 import { publishRealtimeReady } from '../../shared/lib';
 
-const MAX_RECONNECT_ATTEMPTS = 5; // Ограничивает число попыток переподключения.
+const RECONNECT_BASE_DELAY_MS = 1000;
+const RECONNECT_MAX_DELAY_MS = 10000;
+const MAX_BACKOFF_STEP = 4;
 
 /**
  * Поддерживает соединение WebSocket авторизованной вкладки.
@@ -29,7 +31,7 @@ export function AppWebSocket() {
 
     let socket = null;
     let reconnectTimer = null;
-    let reconnectAttempts = 0;
+    let backoffStep = 0;
     let stopped = false;
 
     const connect = () => {
@@ -63,7 +65,7 @@ export function AppWebSocket() {
 
           switch (message.type) {
             case 'authSuccess':
-              reconnectAttempts = 0;
+              backoffStep = 0;
 
               // После авторизации сверяет HTTP-данные с состоянием сервера.
               publishRealtimeReady();
@@ -124,17 +126,20 @@ export function AppWebSocket() {
           return;
         }
 
-        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-          console.error('Превышен лимит переподключений WebSocket');
-          return;
-        }
-
-        reconnectAttempts += 1;
+        // Увеличивает задержку, не прекращая попытки подключения.
+        backoffStep = Math.min(backoffStep + 1, MAX_BACKOFF_STEP);
 
         const delay =
-          Math.min(1000 * 2 ** reconnectAttempts, 10000) + Math.random() * 1000;
+          Math.min(
+            RECONNECT_BASE_DELAY_MS * 2 ** backoffStep,
+            RECONNECT_MAX_DELAY_MS
+          ) +
+          Math.random() * RECONNECT_BASE_DELAY_MS;
 
-        reconnectTimer = setTimeout(connect, delay);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connect();
+        }, delay);
       };
     };
 
