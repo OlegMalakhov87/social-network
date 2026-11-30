@@ -68,12 +68,16 @@ export function useDialogs({ searchQuery = '' }) {
     deps: scrollDeps,
   });
 
-  // Обновляет список диалогов после получения входящего сообщения.
+  // Обновляет список диалогов после нового сообщения любого из участников.
   useEffect(() => {
     if (!currentUserId) return;
 
     return subscribeNewMessage((message) => {
-      if (message.receiverId !== currentUserId) return;
+      const isParticipant =
+        message.senderId === currentUserId ||
+        message.receiverId === currentUserId;
+
+      if (!isParticipant) return;
 
       void refetch();
     });

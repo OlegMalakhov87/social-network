@@ -201,7 +201,7 @@ export const DialogsPage = () => {
               hasMore={messagesHasMore}
               messagesError={messagesError}
               userError={userError}
-              loadMessages={loadMessages}
+              loadMore={loadMessages}
               onRetry={refetchMessages}
               isLoadingUser={userLoading}
               onSendMessage={sendMessage}

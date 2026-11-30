@@ -137,4 +137,19 @@ describe('useDialogs', () => {
 
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+
+  test('обновляет диалоги при исходящем сообщении из другой вкладки', () => {
+    renderUseDialogs();
+
+    act(() => {
+      publishNewMessage({
+        id: 15,
+        senderId: 42,
+        receiverId: 7,
+        content: 'Привет',
+      });
+    });
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 });

@@ -168,19 +168,35 @@ export function useMessages({ partnerId = null }) {
   );
 
   /**
-   * Заменяет временное сообщение ответом сервера или удаляет его.
+   * Заменяет временное сообщение результатом отправки.
    *
-   * @param {string|number} tempId - Временный идентификатор
-   * @param {Object|null} realMsg - Сообщение сервера или null для удаления
+   * Не создаёт дубликат, если реальное сообщение уже поступило
+   * через WebSocket до получения HTTP-ответа.
+   *
+   * @param {string|number} tempId - Идентификатор временного сообщения
+   * @param {Object|null} realMsg - Сообщение сервера или null при ошибке
    * @returns {void}
    */
   const replaceOptimistic = useCallback(
     (tempId, realMsg) => {
-      setMessagesItems((prev) =>
-        realMsg === null
-          ? prev.filter((m) => m.id !== tempId)
-          : prev.map((m) => (m.id === tempId ? { ...m, ...realMsg } : m))
-      );
+      setMessagesItems((prev) => {
+        if (realMsg === null) {
+          return prev.filter((message) => message.id !== tempId);
+        }
+
+        const alreadyReceived = prev.some(
+          (message) => message.id === realMsg.id
+        );
+
+        if (alreadyReceived) {
+          // Удаляет временную копию, сохраняя уже полученное сообщение.
+          return prev.filter((message) => message.id !== tempId);
+        }
+
+        return prev.map((message) =>
+          message.id === tempId ? { ...message, ...realMsg } : message
+        );
+      });
     },
     [setMessagesItems]
   );

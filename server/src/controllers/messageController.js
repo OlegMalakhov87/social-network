@@ -93,12 +93,17 @@ const messageController = {
 
       res.status(201).json(result);
 
-      notifyUser(Number(receiverId), {
+      // Синхронизирует новое сообщение во всех вкладках обоих участников.
+      const payload = {
         type: 'new_message',
         data: result.message,
-      }).catch((err) =>
-        console.error('Ошибка отправки сообщения пользователю:', err)
-      );
+      };
+
+      for (const userId of [currentUserId, Number(receiverId)]) {
+        void notifyUser(userId, payload).catch((error) => {
+          console.error('Ошибка уведомления о новом сообщении:', error);
+        });
+      }
     } catch (error) {
       next(error);
     }

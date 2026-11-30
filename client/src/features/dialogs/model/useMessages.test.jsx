@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { act, render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
 import { publishMessagesRead } from '../../../entities/dialog';
@@ -100,4 +100,44 @@ test('сверяет сообщения после авторизации WebSoc
   });
 
   expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+test('не дублирует сообщение при гонке HTTP и WebSocket', () => {
+  const store = configureStore({
+    reducer: {
+      auth: (state = { user: { id: 42 } }) => state,
+    },
+  });
+
+  const wrapper = ({ children }) => (
+    <Provider store={store}>{children}</Provider>
+  );
+
+  const { result } = renderHook(() => useMessages({ partnerId: 7 }), {
+    wrapper,
+  });
+
+  const optimistic = {
+    id: 'temp-1',
+    senderId: 42,
+    receiverId: 7,
+    content: 'Привет',
+  };
+
+  const realMessage = {
+    ...optimistic,
+    id: 100,
+  };
+
+  act(() => {
+    result.current.replaceOptimistic('temp-1', realMessage);
+  });
+
+  const updateItems = setItems.mock.calls[0][0];
+
+  // HTTP-ответ пришёл первым.
+  expect(updateItems([optimistic])).toEqual([realMessage]);
+
+  // WebSocket-событие пришло первым.
+  expect(updateItems([optimistic, realMessage])).toEqual([realMessage]);
 });
