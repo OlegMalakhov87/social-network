@@ -15,7 +15,7 @@ import {
   useNormalizedData,
   useOptimisticLike,
 } from '../../../shared/hooks';
-import { apiFetchItems } from '../../../shared/lib';
+import { apiFetchItems, subscribeRealtimeReady } from '../../../shared/lib';
 
 /**
  * Возвращает сообщения выбранного диалога и обновляет их локально.
@@ -104,7 +104,7 @@ export function useMessages({ partnerId = null }) {
     });
   }, [currentUserId, partnerId, setMessagesItems]);
 
-  // Подписывается на новые непрочитанные сообщения, синхронизируем их состояние для разных вкладок.
+  // Подписывается на новые непрочитанные сообщения, синхронизирует их состояние для разных вкладок.
   // Соединение WebSocket держит приложение.
   useEffect(() => {
     if (!currentUserId || !partnerId) return;
@@ -144,6 +144,15 @@ export function useMessages({ partnerId = null }) {
       );
     });
   }, [currentUserId, partnerId, setMessagesItems]);
+
+  // Восстанавливает сообщения, пропущенные во время разрыва соединения.
+  useEffect(() => {
+    if (!currentUserId || !partnerId) return;
+
+    return subscribeRealtimeReady(() => {
+      void refetch();
+    });
+  }, [currentUserId, partnerId, refetch]);
 
   /**
    * Добавляет сообщение в список до ответа сервера.

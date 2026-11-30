@@ -8,6 +8,7 @@ import {
 } from '../../entities/auth';
 import { publishMessagesRead, publishNewMessage } from '../../entities/dialog';
 import { WS_URL } from '../../shared/config';
+import { publishRealtimeReady } from '../../shared/lib';
 
 const MAX_RECONNECT_ATTEMPTS = 5; // Ограничивает число попыток переподключения.
 
@@ -63,6 +64,9 @@ export function AppWebSocket() {
           switch (message.type) {
             case 'authSuccess':
               reconnectAttempts = 0;
+
+              // После авторизации сверяет HTTP-данные с состоянием сервера.
+              publishRealtimeReady();
               break;
 
             case 'new_message':

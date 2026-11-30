@@ -2,8 +2,9 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
-import { publishMessagesRead } from '../../../entities/dialog/lib/messageEvents';
+import { publishMessagesRead } from '../../../entities/dialog';
 import { useInfiniteScroll } from '../../../shared/hooks';
+import { publishRealtimeReady } from '../../../shared/lib';
 
 import { useMessages } from './useMessages';
 
@@ -14,6 +15,7 @@ jest.mock('../../../shared/hooks', () => ({
 }));
 
 const setItems = jest.fn();
+const refetch = jest.fn().mockResolvedValue(undefined);
 
 const messages = [
   { id: 1, senderId: 7, receiverId: 42, isRead: false },
@@ -46,6 +48,7 @@ beforeEach(() => {
   useInfiniteScroll.mockReturnValue({
     items: messages,
     setItems,
+    refetch,
     isLoading: false,
     isLoadingMore: false,
     hasMore: false,
@@ -87,4 +90,14 @@ test('обновляет исходящее сообщение после про
   const result = updateItems(messages);
 
   expect(result.map((message) => message.isRead)).toEqual([false, true, false]);
+});
+
+test('сверяет сообщения после авторизации WebSocket', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishRealtimeReady();
+  });
+
+  expect(refetch).toHaveBeenCalledTimes(1);
 });

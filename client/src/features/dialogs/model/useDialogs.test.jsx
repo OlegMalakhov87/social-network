@@ -5,8 +5,9 @@ import { Provider } from 'react-redux';
 import {
   publishMessagesRead,
   publishNewMessage,
-} from '../../../entities/dialog/lib/messageEvents';
+} from '../../../entities/dialog';
 import { useInfiniteScroll } from '../../../shared/hooks';
+import { publishRealtimeReady } from '../../../shared/lib';
 
 import { useDialogs } from './useDialogs';
 
@@ -125,5 +126,15 @@ describe('useDialogs', () => {
     });
 
     expect(refetch).not.toHaveBeenCalled();
+  });
+
+  test('сверяет диалоги после авторизации WebSocket', () => {
+    renderUseDialogs();
+
+    act(() => {
+      publishRealtimeReady();
+    });
+
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

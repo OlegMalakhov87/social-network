@@ -10,7 +10,7 @@ import {
 } from '../../../entities/dialog';
 import { useOnline } from '../../../features/users';
 import { useInfiniteScroll } from '../../../shared/hooks';
-import { apiFetchItems } from '../../../shared/lib';
+import { apiFetchItems, subscribeRealtimeReady } from '../../../shared/lib';
 import { parseSharedEntity } from '../../../shared/utils';
 
 /**
@@ -92,6 +92,15 @@ export function useDialogs({ searchQuery = '' }) {
         return;
       }
 
+      void refetch();
+    });
+  }, [currentUserId, refetch]);
+
+  // Восстанавливает актуальные диалоги после авторизации WebSocket.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeRealtimeReady(() => {
       void refetch();
     });
   }, [currentUserId, refetch]);

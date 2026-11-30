@@ -8,4 +8,5 @@ export { extractPaginatedItems } from './extractPaginatedItems'; // Извлек
 export * from './fieldValidators'; // Проверяет строковые поля формы.
 export * from './fileValidators'; // Проверяет файлы перед загрузкой.
 export * from './mediaValidators'; // Проверяет длительность, разрешение и соотношение сторон медиафайлов.
+export { publishRealtimeReady, subscribeRealtimeReady } from './realtimeEvents'; // Сообщает о готовности авторизованного WebSocket.
 export * from './theme'; // Сохраняет предпочтение темы и применяет его к документу.

@@ -5,6 +5,7 @@ import {
   refreshWebSocketAccess,
 } from '../../entities/auth';
 import { publishNewMessage } from '../../entities/dialog';
+import { publishRealtimeReady } from '../../shared/lib';
 import { AppWebSocket } from './AppWebSocket';
 
 jest.mock('react-redux', () => ({
@@ -22,11 +23,16 @@ jest.mock('../../entities/auth', () => ({
 }));
 
 jest.mock('../../entities/dialog', () => ({
+  publishMessagesRead: jest.fn(),
   publishNewMessage: jest.fn(),
 }));
 
 jest.mock('../../shared/config', () => ({
   WS_URL: 'ws://localhost:5000',
+}));
+
+jest.mock('../../shared/lib', () => ({
+  publishRealtimeReady: jest.fn(),
 }));
 
 class MockWebSocket {
@@ -189,5 +195,46 @@ describe('AppWebSocket', () => {
     });
 
     expect(MockWebSocket.instances).toHaveLength(1);
+  });
+
+  test('публикует готовность только после authSuccess', () => {
+    render(<AppWebSocket />);
+
+    const ws = MockWebSocket.instances[0];
+
+    act(() => ws.emitOpen());
+
+    expect(publishRealtimeReady).not.toHaveBeenCalled();
+
+    act(() => {
+      ws.emitMessage({ type: 'authSuccess' });
+    });
+
+    expect(publishRealtimeReady).toHaveBeenCalledTimes(1);
+  });
+
+  test('повторно публикует готовность после переподключения', () => {
+    render(<AppWebSocket />);
+
+    const firstSocket = MockWebSocket.instances[0];
+
+    act(() => {
+      firstSocket.emitMessage({ type: 'authSuccess' });
+    });
+
+    act(() => {
+      firstSocket.emitClose(1006);
+      jest.advanceTimersByTime(4000);
+    });
+
+    expect(MockWebSocket.instances).toHaveLength(2);
+
+    const secondSocket = MockWebSocket.instances[1];
+
+    act(() => {
+      secondSocket.emitMessage({ type: 'authSuccess' });
+    });
+
+    expect(publishRealtimeReady).toHaveBeenCalledTimes(2);
   });
 });
