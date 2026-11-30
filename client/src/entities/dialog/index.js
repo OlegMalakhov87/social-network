@@ -1,7 +1,12 @@
 export * from './api/dialogApi'; // Выполняет запросы диалогов.
 
 export { getMessageActions } from './lib/getMessageActions'; // Возвращает действия сообщения.
-export { publishNewMessage, subscribeNewMessage } from './lib/messageEvents'; // Публикует новое сообщение и подписывает обработчик.
+export {
+  publishMessagesRead,
+  publishNewMessage,
+  subscribeMessagesRead,
+  subscribeNewMessage,
+} from './lib/messageEvents'; // Публикует новое сообщение и подписывает обработчик.
 export { normalizeDialogs } from './lib/normalizeDialog'; // Приводит диалог к формату карточки.
 export { normalizeMessages } from './lib/normalizeMessage'; // Приводит сообщение к формату карточки.
 

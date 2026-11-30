@@ -6,6 +6,7 @@ import {
   fetchMessagesApi,
   markMessagesAsRead,
   normalizeMessages,
+  subscribeMessagesRead,
   subscribeNewMessage,
 } from '../../../entities/dialog';
 import { addLikeApi, deleteLikeApi } from '../../../entities/like';
@@ -100,6 +101,35 @@ export function useMessages({ partnerId = null }) {
 
         return [msg, ...prev];
       });
+    });
+  }, [currentUserId, partnerId, setMessagesItems]);
+
+  // Подписывается на новые непрочитанные сообщения. Соединение WebSocket держит приложение.
+  useEffect(() => {
+    if (!currentUserId || !partnerId) return;
+
+    return subscribeMessagesRead((receipt) => {
+      if (
+        receipt?.readerId !== partnerId ||
+        !Array.isArray(receipt.messageIds) ||
+        receipt.messageIds.length === 0
+      ) {
+        return;
+      }
+
+      const readIds = new Set(receipt.messageIds);
+
+      setMessagesItems((prev) =>
+        prev.map((message) => {
+          const shouldMarkAsRead =
+            message.senderId === currentUserId &&
+            message.receiverId === partnerId &&
+            readIds.has(message.id) &&
+            !message.isRead;
+
+          return shouldMarkAsRead ? { ...message, isRead: true } : message;
+        })
+      );
     });
   }, [currentUserId, partnerId, setMessagesItems]);
 

@@ -6,7 +6,7 @@ import {
   refreshWebSocketAccess,
   selectToken,
 } from '../../entities/auth';
-import { publishNewMessage } from '../../entities/dialog';
+import { publishMessagesRead, publishNewMessage } from '../../entities/dialog';
 import { WS_URL } from '../../shared/config';
 
 const MAX_RECONNECT_ATTEMPTS = 5; // Ограничивает число попыток переподключения.
@@ -68,6 +68,12 @@ export function AppWebSocket() {
             case 'new_message':
               if (message.data) {
                 publishNewMessage(message.data);
+              }
+              break;
+
+            case 'messages_read':
+              if (message.data) {
+                publishMessagesRead(message.data);
               }
               break;
 

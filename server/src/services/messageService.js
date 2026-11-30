@@ -340,19 +340,36 @@ const messageService = {
       );
     }
 
-    const [updatedCount] = await Message.update(
+    const [updatedCount, updatedMessages] = await Message.update(
       { isRead: true },
       {
         where: {
           id: { [Op.in]: messageIds },
           receiverId: currentUserId,
           isRead: false,
+          deletedByReceiver: false,
         },
+        returning: true,
       }
     );
 
+    const messagesBySender = new Map();
+
+    for (const message of updatedMessages) {
+      const ids = messagesBySender.get(message.senderId) ?? [];
+
+      ids.push(message.id);
+      messagesBySender.set(message.senderId, ids);
+    }
+
+    const readReceipts = Array.from(messagesBySender, ([senderId, ids]) => ({
+      senderId,
+      messageIds: ids,
+    }));
+
     return {
       message: `Сообщения успешно прочитаны: ${updatedCount}`,
+      readReceipts,
     };
   },
 

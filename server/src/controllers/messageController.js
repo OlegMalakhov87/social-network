@@ -139,8 +139,25 @@ const messageController = {
     try {
       const { messageIds } = req.body;
       const currentUserId = Number(req.user?.id);
-      const result = await messageService.markAsRead(currentUserId, messageIds);
-      res.status(200).json(result);
+
+      const { readReceipts, ...response } = await messageService.markAsRead(
+        currentUserId,
+        messageIds
+      );
+
+      res.status(200).json(response);
+
+      for (const { senderId, messageIds: readIds } of readReceipts) {
+        void notifyUser(senderId, {
+          type: 'messages_read',
+          data: {
+            readerId: currentUserId,
+            messageIds: readIds,
+          },
+        }).catch((error) => {
+          console.error('Ошибка уведомления о прочтении:', error);
+        });
+      }
     } catch (error) {
       next(error);
     }
