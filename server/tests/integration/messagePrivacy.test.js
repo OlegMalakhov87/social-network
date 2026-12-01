@@ -212,3 +212,32 @@ test('PATCH /messages/:id/hide → 200 для получателя, ставит
     await receiver.destroy();
   }
 });
+
+test('GET /messages/:id/shared → 404 для скрытого сообщения', async () => {
+  const sender = await createUser('sender');
+  const receiver = await createUser('receiver');
+  const token = await signToken(receiver);
+
+  const msg = await Message.create({
+    senderId: sender.id,
+    receiverId: receiver.id,
+    content: 'hidden message',
+    isRead: false,
+    isEdited: false,
+    deletedBySender: false,
+    deletedByReceiver: true,
+  });
+
+  try {
+    const response = await fetch(`${baseUrl}/api/messages/${msg.id}/shared`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(body.code, 'MESSAGE_NOT_FOUND');
+  } finally {
+    await msg.destroy();
+    await sender.destroy();
+    await receiver.destroy();
+  }
+});

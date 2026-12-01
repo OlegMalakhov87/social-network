@@ -8,6 +8,8 @@ import {
 } from '../../../features/dialogs';
 import { useShareEntity } from '../../../features/shared-entities';
 import { useOnline, useProfile } from '../../../features/users';
+import { useNotify } from '../../../shared/hooks';
+import { getApiErrorDisplay } from '../../../shared/lib';
 import {
   ErrorBoundary,
   PageLayout,
@@ -30,7 +32,7 @@ export const DialogsPage = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [messageVideo, setMessageVideo] = useState(null);
-
+  const notify = useNotify();
   const parsedUserId = Number(userParam);
 
   const partnerId =
@@ -102,12 +104,22 @@ export const DialogsPage = () => {
   const onlineMap = useOnline(selectedUser?.id);
   const partnerOnline = onlineMap.get(selectedUser?.id) ?? false;
 
-  // Отправляет общий пост, новость, комментарий, фото, видео, трек или сообщение.
+  /**
+   * Отправляет выбранную сущность после открытия диалога.
+   * При отказе показывает сообщение сервера и сбрасывает
+   * незавершённую пересылку.
+   */
   useEffect(() => {
-    if (selectedUser?.id) {
-      sendSharedEntity(selectedUser.id);
-    }
-  }, [selectedUser?.id, sendSharedEntity]);
+    if (!selectedUser?.id) return;
+
+    void sendSharedEntity(selectedUser.id).catch((error) => {
+      // Не повторяет автоматически неудачную пересылку
+      // при следующем выборе собеседника.
+      clearSharedEntity();
+
+      notify.error(getApiErrorDisplay(error, 'Не удалось переслать сообщение'));
+    });
+  }, [selectedUser?.id, sendSharedEntity, clearSharedEntity, notify]);
 
   /**
    * Cообщает вызывающему коду, действительно ли успешно выполнилась операция прочтения.

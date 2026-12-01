@@ -233,6 +233,15 @@ const messageService = {
       throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
     }
 
+    // Скрытое сообщение недоступно тому, кто его скрыл.
+    const isHidden =
+      (message.senderId === currentUserId && message.deletedBySender) ||
+      (message.receiverId === currentUserId && message.deletedByReceiver);
+
+    if (isHidden) {
+      throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
+    }
+
     return {
       message: {
         ...message.toJSON(),

@@ -703,3 +703,205 @@ test('Приватные видео и треки нельзя переслат�
     await sender.destroy();
   }
 });
+
+test('Пересылать сообщение могут оба участника исходного диалога', async () => {
+  const author = await createUser('message-author');
+  const participant = await createUser('message-participant');
+  const receiver = await createUser('forward-receiver');
+
+  const forwardedIds = [];
+  let source;
+
+  try {
+    source = await Message.create({
+      senderId: author.id,
+      receiverId: participant.id,
+      content: 'Настоящий текст сообщения',
+    });
+
+    for (const forwarder of [author, participant]) {
+      const result = await messageService.sendMessage(
+        forwarder.id,
+        receiver.id,
+        JSON.stringify({
+          type: 'message',
+          id: source.id,
+          text: 'Подменённый текст',
+          author: {
+            id: 9999,
+            name: 'Поддельный автор',
+          },
+        })
+      );
+
+      forwardedIds.push(result.message.id);
+
+      const shared = JSON.parse(result.message.content);
+
+      assert.equal(shared.type, 'message');
+      assert.equal(shared.id, source.id);
+      assert.equal(shared.text, source.content);
+      assert.equal(shared.author.id, author.id);
+      assert.equal(shared.author.name, author.name);
+    }
+  } finally {
+    await Message.destroy({
+      where: { id: forwardedIds },
+    });
+
+    if (source) await source.destroy();
+
+    await receiver.destroy();
+    await participant.destroy();
+    await author.destroy();
+  }
+});
+
+test('Посторонний пользователь не может переслать чужое сообщение', async () => {
+  const author = await createUser('source-author');
+  const participant = await createUser('source-participant');
+  const stranger = await createUser('stranger');
+  const receiver = await createUser('receiver');
+
+  let source;
+
+  try {
+    source = await Message.create({
+      senderId: author.id,
+      receiverId: participant.id,
+      content: 'Частное сообщение',
+    });
+
+    await assert.rejects(
+      () =>
+        messageService.sendMessage(
+          stranger.id,
+          receiver.id,
+          JSON.stringify({
+            type: 'message',
+            id: source.id,
+          })
+        ),
+      (error) => error.statusCode === 404 && error.code === 'MESSAGE_NOT_FOUND'
+    );
+
+    const count = await Message.count({
+      where: {
+        senderId: stranger.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(count, 0);
+  } finally {
+    if (source) await source.destroy();
+
+    await receiver.destroy();
+    await stranger.destroy();
+    await participant.destroy();
+    await author.destroy();
+  }
+});
+
+test('Скрытое сообщение нельзя переслать повторно', async () => {
+  const author = await createUser('source-author');
+  const participant = await createUser('source-participant');
+  const receiver = await createUser('receiver');
+
+  let source;
+
+  try {
+    source = await Message.create({
+      senderId: author.id,
+      receiverId: participant.id,
+      content: 'Сообщение для скрытия',
+      deletedByReceiver: true,
+    });
+
+    const content = JSON.stringify({
+      type: 'message',
+      id: source.id,
+    });
+
+    await assert.rejects(
+      () => messageService.sendMessage(participant.id, receiver.id, content),
+      (error) => error.statusCode === 404 && error.code === 'MESSAGE_NOT_FOUND'
+    );
+
+    // Отправитель ещё видит сообщение и вправе его переслать.
+    const result = await messageService.sendMessage(
+      author.id,
+      receiver.id,
+      content
+    );
+
+    assert.equal(JSON.parse(result.message.content).text, source.content);
+
+    await Message.destroy({
+      where: { id: result.message.id },
+    });
+  } finally {
+    if (source) await source.destroy();
+
+    await receiver.destroy();
+    await participant.destroy();
+    await author.destroy();
+  }
+});
+
+
+test('Повторная пересылка вложенной сущности пока не поддерживается', async () => {
+  const author = await createUser('source-author');
+  const participant = await createUser('source-participant');
+  const receiver = await createUser('receiver');
+
+  let source;
+
+  try {
+    // Исходное сообщение уже содержит пересланный пост.
+    source = await Message.create({
+      senderId: author.id,
+      receiverId: participant.id,
+      content: JSON.stringify({
+        type: 'post',
+        id: 123,
+        text: 'Текст пересланного поста',
+      }),
+    });
+
+    // Пользователь пытается переслать сообщение с пересланным постом.
+    const content = JSON.stringify({
+      type: 'message',
+      id: source.id,
+    });
+
+    await assert.rejects(
+      () =>
+        messageService.sendMessage(
+          participant.id,
+          receiver.id,
+          content
+        ),
+      (error) =>
+        error.statusCode === 400 &&
+        error.code === 'NESTED_SHARE_NOT_SUPPORTED'
+    );
+
+    // При отказе новое сообщение не должно сохраняться.
+    const count = await Message.count({
+      where: {
+        senderId: participant.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(count, 0);
+  } finally {
+    if (source) await source.destroy();
+
+    await receiver.destroy();
+    await participant.destroy();
+    await author.destroy();
+  }
+});
+

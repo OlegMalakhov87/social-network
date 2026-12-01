@@ -1,7 +1,16 @@
+const { Op } = require('sequelize');
+
+const {
+  Like,
+  Comment,
+  Video,
+  Music,
+  User,
+  Message,
+} = require('../../db/models');
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
-const { Like, Comment, Video, Music, User } = require('../../db/models');
 const { VISIBLE_MODELS } = require('../utils/assertEntityVisible');
 const { createError } = require('../utils/createError');
 
@@ -13,6 +22,7 @@ const SUPPORTED_TYPES = new Set([
   'comment',
   'video',
   'track',
+  'message',
 ]);
 const SHARED_ENTITY_TYPES = new Set([
   'post',
@@ -123,6 +133,67 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       400,
       'INVALID_SHARED_ENTITY'
     );
+  }
+
+  if (entity.type === 'message') {
+    // Читает оригинал только из переписки, доступной отправителю.
+    const sourceMessage = await Message.findOne({
+      where: {
+        id: entity.id,
+        [Op.or]: [
+          {
+            senderId,
+            deletedBySender: false,
+          },
+          {
+            receiverId: senderId,
+            deletedByReceiver: false,
+          },
+        ],
+      },
+      include: [
+        {
+          model: User,
+          as: 'sender',
+          attributes: ['id', 'name', 'avatarUrl'],
+        },
+      ],
+    });
+
+    if (!sourceMessage) {
+      throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
+    }
+
+    // Вложенную пересылку пока не поддерживаем.
+    // Не копируем старый снимок сущности без повторной проверки.
+    if (isSharedEntityContent(sourceMessage.content)) {
+      throw createError(
+        'Повторная пересылка вложенной сущности пока не поддерживается',
+        400,
+        'NESTED_SHARE_NOT_SUPPORTED'
+      );
+    }
+
+    const likesCount = await Like.count({
+      where: {
+        targetType: 'Message',
+        targetId: sourceMessage.id,
+      },
+    });
+
+    // Все данные оригинала берём из БД, а не из запроса.
+    return serializeSharedEntity({
+      id: sourceMessage.id,
+      type: 'message',
+      author: normalizeAuthor(sourceMessage.sender),
+      title: null,
+      text: sourceMessage.content,
+      mediaUrl: null,
+      date: sourceMessage.updatedAt ?? sourceMessage.createdAt,
+      stats: {
+        likesCount,
+      },
+    });
   }
 
   if (entity.type === 'video' || entity.type === 'track') {
