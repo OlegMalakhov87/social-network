@@ -1,6 +1,7 @@
 const { Op, QueryTypes } = require('sequelize');
 
 const { sequelize, Message, User, Like } = require('../../db/models');
+const { resolveSharedMessageContent } = require('./sharedEntityService');
 const { createError } = require('../utils/createError');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
 const { fetchLikedIds } = require('../utils/fetchLikedIds');
@@ -260,10 +261,16 @@ const messageService = {
       throw createError('Получатель не найден', 404, 'USER_NOT_FOUND');
     }
 
+    // Проверяет пересылаемый пост до сохранения сообщения.
+    const verifiedContent = await resolveSharedMessageContent(
+      content.trim(),
+      currentUserId
+    );
+
     const newMessage = await Message.create({
       senderId: currentUserId,
       receiverId,
-      content: content.trim(),
+      content: verifiedContent,
       isRead: false,
       isEdited: false,
       deletedBySender: false,
