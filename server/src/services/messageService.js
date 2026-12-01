@@ -267,7 +267,8 @@ const messageService = {
     // Проверяет пересылаемую сущность до сохранения сообщения.
     const verifiedContent = await resolveSharedMessageContent(
       content.trim(),
-      currentUserId
+      currentUserId,
+      receiverId
     );
 
     const newMessage = await Message.create({

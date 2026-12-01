@@ -3,7 +3,15 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, User, Post, News, Message } = require('../../db/models');
+const {
+  sequelize,
+  User,
+  Post,
+  News,
+  Message,
+  Comment,
+  Friend,
+} = require('../../db/models');
 const messageService = require('../../src/services/messageService');
 
 if (
@@ -320,5 +328,188 @@ test('Пересылка новости использует достоверн�
     await owner.destroy();
     await sender.destroy();
     await receiver.destroy();
+  }
+});
+
+test('Пересылка комментария использует достоверные данные БД', async () => {
+  const author = await createUser('comment-author');
+  const sender = await createUser('comment-sender');
+  const receiver = await createUser('comment-receiver');
+
+  let post;
+  let comment;
+  let messageId;
+
+  try {
+    post = await Post.create({
+      userId: author.id,
+      type: 'text',
+      text: 'Публичный пост',
+      isPublic: true,
+    });
+
+    comment = await Comment.create({
+      userId: author.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'Настоящий текст комментария',
+    });
+
+    const forgedContent = JSON.stringify({
+      id: comment.id,
+      type: 'comment',
+      text: 'Подменённый текст',
+      targetId: 9999,
+      author: {
+        id: 9999,
+        name: 'Поддельный автор',
+      },
+    });
+
+    const result = await messageService.sendMessage(
+      sender.id,
+      receiver.id,
+      forgedContent
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'comment');
+    assert.equal(shared.id, comment.id);
+    assert.equal(shared.text, comment.text);
+    assert.equal(shared.targetType, 'Post');
+    assert.equal(shared.targetId, post.id);
+    assert.equal(shared.author.id, author.id);
+    assert.equal(shared.author.name, author.name);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+    if (comment) await comment.destroy();
+    if (post) await post.destroy();
+
+    await receiver.destroy();
+    await sender.destroy();
+    await author.destroy();
+  }
+});
+
+test('Комментарий приватного поста нельзя переслать даже другу', async () => {
+  const sender = await createUser('private-author');
+  const receiver = await createUser('private-receiver');
+
+  let post;
+  let comment;
+  let friendship;
+
+  try {
+    post = await Post.create({
+      userId: sender.id,
+      type: 'text',
+      text: 'Приватный пост',
+      isPublic: false,
+    });
+
+    comment = await Comment.create({
+      userId: sender.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'Приватный комментарий',
+    });
+
+    const content = JSON.stringify({
+      type: 'comment',
+      id: comment.id,
+    });
+
+    // Получатель не имеет доступа к посту.
+    await assert.rejects(
+      () => messageService.sendMessage(sender.id, receiver.id, content),
+      (error) => error.statusCode === 404
+    );
+
+    // Теперь получатель друг автора и может читать пост,
+    // но пересылка комментария всё равно запрещена.
+    friendship = await Friend.create({
+      userId: sender.id,
+      friendId: receiver.id,
+      status: 'accepted',
+    });
+
+    await assert.rejects(
+      () => messageService.sendMessage(sender.id, receiver.id, content),
+      (error) => error.statusCode === 404 && error.code === 'COMMENT_NOT_FOUND'
+    );
+
+    const count = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(count, 0);
+  } finally {
+    if (friendship) await friendship.destroy();
+    if (comment) await comment.destroy();
+    if (post) await post.destroy();
+
+    await receiver.destroy();
+    await sender.destroy();
+  }
+});
+
+test('Комментарий новости можно переслать другому пользователю', async () => {
+  const author = await createUser('news-comment-author');
+  const receiver = await createUser('news-comment-receiver');
+
+  let news;
+  let comment;
+  let messageId;
+
+  try {
+    news = await News.create({
+      uploadedBy: author.id,
+      title: 'Публичная новость',
+      text: 'Текст новости',
+      category: 'general',
+      type: 'text',
+    });
+
+    comment = await Comment.create({
+      userId: author.id,
+      targetType: 'News',
+      targetId: news.id,
+      text: 'Комментарий новости',
+    });
+
+    const result = await messageService.sendMessage(
+      author.id,
+      receiver.id,
+      JSON.stringify({
+        type: 'comment',
+        id: comment.id,
+      })
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'comment');
+    assert.equal(shared.text, comment.text);
+    assert.equal(shared.targetType, 'News');
+    assert.equal(shared.targetId, news.id);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+    if (comment) await comment.destroy();
+    if (news) await news.destroy();
+
+    await receiver.destroy();
+    await author.destroy();
   }
 });

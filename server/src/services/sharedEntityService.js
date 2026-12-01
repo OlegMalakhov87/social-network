@@ -1,9 +1,12 @@
 const postService = require('./postService');
 const newsService = require('./newsService');
+const commentService = require('./commentService');
+const { Like } = require('../../db/models');
+const { VISIBLE_MODELS } = require('../utils/assertEntityVisible');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
-const SUPPORTED_TYPES = new Set(['post', 'photo', 'news']);
+const SUPPORTED_TYPES = new Set(['post', 'photo', 'news', 'comment']);
 const SHARED_ENTITY_TYPES = new Set([
   'post',
   'photo',
@@ -79,15 +82,15 @@ const serializeSharedEntity = (entity) => {
 /**
  * Проверяет пересылаемую сущность и формирует данные из БД.
  *
- * Для постов и фотографий проверяет публичность.
- * Для фотографий дополнительно проверяет тип записи Post.
- * Обычный текст и остальные типы сущностей пока не изменяет.
+ * Для постов, фотографий и комментариев проверяет правила
+ * пересылки. Обычный текст и остальные типы пока не изменяет.
  *
  * @param {string} content - Содержимое исходного сообщения
  * @param {number} senderId - Идентификатор отправителя
+ * @param {number} receiverId - Идентификатор получателя
  * @returns {Promise<string>} Проверенное содержимое сообщения.
  */
-const resolveSharedMessageContent = async (content, senderId) => {
+const resolveSharedMessageContent = async (content, senderId, receiverId) => {
   let entity;
 
   try {
@@ -112,6 +115,53 @@ const resolveSharedMessageContent = async (content, senderId) => {
       400,
       'INVALID_SHARED_ENTITY'
     );
+  }
+
+  if (entity.type === 'comment') {
+    // Проверяет доступ к комментариям для обоих участников.
+    const { comment } = await commentService.getCommentById(
+      entity.id,
+      senderId
+    );
+
+    await commentService.getCommentById(entity.id, receiverId);
+
+    // Комментарии приватных постов, видео и треков не пересылаются,
+    // даже если оба участника имеют доступ через дружбу.
+    if (comment.targetType !== 'News') {
+      const parentModel = VISIBLE_MODELS[comment.targetType];
+
+      const parent = await parentModel.findByPk(comment.targetId, {
+        attributes: ['id', 'isPublic'],
+      });
+
+      if (!parent || parent.isPublic !== true) {
+        throw createError('Комментарий не найден', 404, 'COMMENT_NOT_FOUND');
+      }
+    }
+
+    const likesCount = await Like.count({
+      where: {
+        targetType: 'Comment',
+        targetId: comment.id,
+      },
+    });
+
+    // Все поля формируются сервером, независимо от содержимого запроса.
+    return serializeSharedEntity({
+      id: comment.id,
+      type: 'comment',
+      author: normalizeAuthor(comment.author),
+      title: null,
+      text: comment.text,
+      mediaUrl: null,
+      targetType: comment.targetType,
+      targetId: comment.targetId,
+      date: comment.updatedAt ?? comment.createdAt,
+      stats: {
+        likesCount,
+      },
+    });
   }
 
   if (entity.type === 'news') {
