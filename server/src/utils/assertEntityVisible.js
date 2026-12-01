@@ -21,19 +21,23 @@ const VISIBLE_MODELS = {
 };
 
 /**
- * Проверяет, что сущность видна текущему пользователю.
+ * Проверяет доступ пользователя к сущности.
  *
- * Видна, если: пользователь владелец, сущность публичная или автор — друг.
- * Иначе — 404 (не подтверждаем существование приватной сущности).
+ * Посты, видео и треки доступны владельцу, всем пользователям
+ * при isPublic=true или друзьям владельца.
+ *
+ * Новости не имеют поля isPublic и доступны авторизованным
+ * пользователям согласно существующим правилам API.
  *
  * @param {import('sequelize').ModelStatic} model - Модель Sequelize
  * @param {'Post'|'News'|'Video'|'Music'} dbType - Тип сущности
  * @param {number} entityId - Идентификатор сущности
- * @param {number} currentUserId - Идентификатор текущего пользователя
- * @returns {Promise<Object>} Найденная сущность (только id, owner, isPublic)
+ * @param {number} currentUserId - Идентификатор пользователя
+ * @returns {Promise<Object>} Найденная сущность.
  */
 const assertEntityVisible = async (model, dbType, entityId, currentUserId) => {
   const ownerField = OWNER_FIELD[dbType];
+
   if (!ownerField) {
     throw createError(
       'Неподдерживаемый тип сущности',
@@ -42,12 +46,22 @@ const assertEntityVisible = async (model, dbType, entityId, currentUserId) => {
     );
   }
 
+  // У News нет поля isPublic, поэтому выбираем только существующие поля.
+  const attributes =
+    dbType === 'News' ? ['id', ownerField] : ['id', ownerField, 'isPublic'];
+
   const entity = await model.findByPk(entityId, {
-    attributes: ['id', ownerField, 'isPublic'],
+    attributes,
   });
 
   if (!entity) {
     throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
+  }
+
+  // Для новости достаточно существования записи:
+  // её API не использует разграничение доступа по isPublic.
+  if (dbType === 'News') {
+    return entity;
   }
 
   const ownerId = entity[ownerField];
