@@ -1,10 +1,44 @@
-
 const postService = require('./postService');
 const newsService = require('./newsService');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
 const SUPPORTED_TYPES = new Set(['post', 'photo', 'news']);
+const SHARED_ENTITY_TYPES = new Set([
+  'post',
+  'photo',
+  'news',
+  'comment',
+  'video',
+  'track',
+  'message',
+]);
+
+/**
+ * Определяет, представляет ли содержимое пересылаемую сущность.
+ *
+ * Проверяет известный тип сущности, не обращаясь к базе данных.
+ * Не подтверждает существование сущности и права доступа к ней.
+ *
+ * @param {string} content - Содержимое сообщения
+ * @returns {boolean} Признак структурированной пересылаемой сущности.
+ */
+const isSharedEntityContent = (content) => {
+  if (typeof content !== 'string') return false;
+
+  try {
+    const entity = JSON.parse(content);
+
+    return (
+      entity !== null &&
+      typeof entity === 'object' &&
+      !Array.isArray(entity) &&
+      SHARED_ENTITY_TYPES.has(entity.type)
+    );
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Приводит автора сущности к единому формату.
@@ -82,10 +116,7 @@ const resolveSharedMessageContent = async (content, senderId) => {
 
   if (entity.type === 'news') {
     // Новости не имеют поля isPublic и доступны через общий API.
-    const { news } = await newsService.getNewsById(
-      entity.id,
-      senderId
-    );
+    const { news } = await newsService.getNewsById(entity.id, senderId);
 
     return serializeSharedEntity({
       id: news.id,
@@ -104,13 +135,9 @@ const resolveSharedMessageContent = async (content, senderId) => {
   }
 
   // Пост и фотография хранятся в одной модели Post.
-  const { post } = await postService.getPostById(
-    entity.id,
-    senderId
-  );
+  const { post } = await postService.getPostById(entity.id, senderId);
 
-  const isInvalidPhoto =
-    entity.type === 'photo' && post.type !== 'image';
+  const isInvalidPhoto = entity.type === 'photo' && post.type !== 'image';
 
   if (post.isPublic !== true || isInvalidPhoto) {
     // Не подтверждает существование недоступной сущности.
@@ -137,4 +164,7 @@ const resolveSharedMessageContent = async (content, senderId) => {
   return serializeSharedEntity(sharedEntity);
 };
 
-module.exports = { resolveSharedMessageContent };
+module.exports = {
+  resolveSharedMessageContent,
+  isSharedEntityContent,
+};

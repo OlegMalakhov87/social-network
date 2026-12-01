@@ -156,3 +156,79 @@ test('PATCH /messages/:id/edit не сбрасывает isEdited=false→true�
     await receiver.destroy();
   }
 });
+
+test('PATCH не позволяет превратить текст в пересланную сущность', async () => {
+  const { sender, receiver, token, msg } = await setup();
+
+  try {
+    const forgedContent = JSON.stringify({
+      type: 'post',
+      id: 123,
+      text: 'Поддельный пост',
+    });
+
+    const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ content: forgedContent }),
+    });
+
+    assert.equal(response.status, 400);
+
+    const body = await response.json();
+
+    assert.equal(body.code, 'SHARED_ENTITY_EDIT_FORBIDDEN');
+
+    await msg.reload();
+
+    assert.equal(msg.content, 'original text');
+    assert.equal(msg.isEdited, false);
+  } finally {
+    await msg.destroy();
+    await sender.destroy();
+    await receiver.destroy();
+  }
+});
+
+test('PATCH не позволяет изменить уже пересланную сущность', async () => {
+  const { sender, receiver, token, msg } = await setup();
+
+  const sharedContent = JSON.stringify({
+    type: 'photo',
+    id: 15,
+    mediaUrl: '/uploads/photo.jpg',
+  });
+
+  try {
+    await msg.update({ content: sharedContent });
+
+    const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        content: 'Попытка заменить пересланную фотографию',
+      }),
+    });
+
+    assert.equal(response.status, 400);
+
+    const body = await response.json();
+
+    assert.equal(body.code, 'SHARED_ENTITY_EDIT_FORBIDDEN');
+
+    await msg.reload();
+
+    assert.equal(msg.content, sharedContent);
+    assert.equal(msg.isEdited, false);
+  } finally {
+    await msg.destroy();
+    await sender.destroy();
+    await receiver.destroy();
+  }
+});

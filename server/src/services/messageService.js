@@ -1,7 +1,10 @@
 const { Op, QueryTypes } = require('sequelize');
 
 const { sequelize, Message, User, Like } = require('../../db/models');
-const { resolveSharedMessageContent } = require('./sharedEntityService');
+const {
+  resolveSharedMessageContent,
+  isSharedEntityContent,
+} = require('./sharedEntityService');
 const { createError } = require('../utils/createError');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
 const { fetchLikedIds } = require('../utils/fetchLikedIds');
@@ -315,6 +318,19 @@ const messageService = {
     }
 
     const newContent = updateData.content.trim();
+
+    // Запрещает редактирование пересланной сущности и подмену текста её JSON.
+    if (
+      isSharedEntityContent(msg.content) ||
+      isSharedEntityContent(newContent)
+    ) {
+      throw createError(
+        'Пересланную сущность нельзя редактировать',
+        400,
+        'SHARED_ENTITY_EDIT_FORBIDDEN'
+      );
+    }
+
     const hasChanges = newContent !== msg.content;
 
     await msg.update({
