@@ -11,6 +11,8 @@ const {
   Message,
   Comment,
   Friend,
+  Video,
+  Music,
 } = require('../../db/models');
 const messageService = require('../../src/services/messageService');
 
@@ -511,5 +513,193 @@ test('Комментарий новости можно переслать дру
 
     await receiver.destroy();
     await author.destroy();
+  }
+});
+
+test('Пересылка видео использует данные БД и сохраняет поля плеера', async () => {
+  const owner = await createUser('video-owner');
+  const sender = await createUser('video-sender');
+  const receiver = await createUser('video-receiver');
+
+  let video;
+  let messageId;
+
+  try {
+    video = await Video.create({
+      uploadedBy: owner.id,
+      title: 'Оригинальное видео',
+      description: 'Описание видео',
+      duration: 52,
+      size: 4096,
+      videoUrl: '/uploads/real-video.mp4',
+      thumbnailUrl: '/uploads/real-thumbnail.jpg',
+      previewUrl: '/uploads/real-preview.mp4',
+      category: 'general',
+      isPublic: true,
+    });
+
+    const forgedContent = JSON.stringify({
+      type: 'video',
+      id: video.id,
+      title: 'Поддельное название',
+      mediaUrl: '/uploads/fake-video.mp4',
+      videoUrl: '/uploads/fake-video.mp4',
+      author: { id: 9999, name: 'Поддельный автор' },
+    });
+
+    const result = await messageService.sendMessage(
+      sender.id,
+      receiver.id,
+      forgedContent
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'video');
+    assert.equal(shared.mediaType, 'video');
+    assert.equal(shared.title, video.title);
+    assert.equal(shared.mediaUrl, video.videoUrl);
+    assert.equal(shared.videoUrl, video.videoUrl);
+    assert.equal(shared.thumbnailUrl, video.thumbnailUrl);
+    assert.equal(shared.previewUrl, video.previewUrl);
+    assert.equal(shared.duration, video.duration);
+    assert.equal(shared.author.id, owner.id);
+    assert.equal(shared.author.name, owner.name);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+    if (video) await video.destroy();
+
+    await receiver.destroy();
+    await sender.destroy();
+    await owner.destroy();
+  }
+});
+
+test('Пересылка трека сохраняет данные для аудиоплеера', async () => {
+  const owner = await createUser('track-owner');
+  const sender = await createUser('track-sender');
+  const receiver = await createUser('track-receiver');
+
+  let track;
+  let messageId;
+
+  try {
+    track = await Music.create({
+      uploadedBy: owner.id,
+      title: 'Оригинальный трек',
+      artist: 'Тестовый исполнитель',
+      description: 'Описание трека',
+      duration: 180,
+      size: 4096,
+      audioUrl: '/uploads/real-track.mp3',
+      coverUrl: '/uploads/real-cover.jpg',
+      category: 'general',
+      isPublic: true,
+    });
+
+    const forgedContent = JSON.stringify({
+      type: 'track',
+      id: track.id,
+      title: 'Поддельный трек',
+      artist: 'Другой исполнитель',
+      audioUrl: '/uploads/fake-track.mp3',
+    });
+
+    const result = await messageService.sendMessage(
+      sender.id,
+      receiver.id,
+      forgedContent
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'track');
+    assert.equal(shared.mediaType, 'audio');
+    assert.equal(shared.title, track.title);
+    assert.equal(shared.artist, track.artist);
+    assert.equal(shared.mediaUrl, track.audioUrl);
+    assert.equal(shared.audioUrl, track.audioUrl);
+    assert.equal(shared.coverUrl, track.coverUrl);
+    assert.equal(shared.duration, track.duration);
+    assert.equal(shared.author.id, owner.id);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+    if (track) await track.destroy();
+
+    await receiver.destroy();
+    await sender.destroy();
+    await owner.destroy();
+  }
+});
+
+test('Приватные видео и треки нельзя переслать даже владельцу', async () => {
+  const sender = await createUser('private-media-owner');
+  const receiver = await createUser('private-media-receiver');
+
+  let video;
+  let track;
+
+  try {
+    video = await Video.create({
+      uploadedBy: sender.id,
+      title: 'Приватное видео',
+      duration: 45,
+      size: 4096,
+      videoUrl: '/uploads/private-video.mp4',
+      thumbnailUrl: '/uploads/private-thumbnail.jpg',
+      previewUrl: '/uploads/private-preview.mp4',
+      category: 'general',
+      isPublic: false,
+    });
+
+    track = await Music.create({
+      uploadedBy: sender.id,
+      title: 'Приватный трек',
+      artist: 'Исполнитель',
+      duration: 120,
+      size: 4096,
+      audioUrl: '/uploads/private-track.mp3',
+      category: 'general',
+      isPublic: false,
+    });
+
+    for (const entity of [
+      { type: 'video', id: video.id },
+      { type: 'track', id: track.id },
+    ]) {
+      await assert.rejects(
+        () =>
+          messageService.sendMessage(
+            sender.id,
+            receiver.id,
+            JSON.stringify(entity)
+          ),
+        (error) =>
+          error.statusCode === 404 && error.code === 'SHARED_MEDIA_NOT_FOUND'
+      );
+    }
+
+    const count = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(count, 0);
+  } finally {
+    if (track) await track.destroy();
+    if (video) await video.destroy();
+
+    await receiver.destroy();
+    await sender.destroy();
   }
 });

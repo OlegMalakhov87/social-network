@@ -1,12 +1,19 @@
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
-const { Like } = require('../../db/models');
+const { Like, Comment, Video, Music, User } = require('../../db/models');
 const { VISIBLE_MODELS } = require('../utils/assertEntityVisible');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
-const SUPPORTED_TYPES = new Set(['post', 'photo', 'news', 'comment']);
+const SUPPORTED_TYPES = new Set([
+  'post',
+  'photo',
+  'news',
+  'comment',
+  'video',
+  'track',
+]);
 const SHARED_ENTITY_TYPES = new Set([
   'post',
   'photo',
@@ -82,8 +89,9 @@ const serializeSharedEntity = (entity) => {
 /**
  * Проверяет пересылаемую сущность и формирует данные из БД.
  *
- * Для постов, фотографий и комментариев проверяет правила
- * пересылки. Обычный текст и остальные типы пока не изменяет.
+ * Проверяет существование и доступность исходной сущности.
+ * Для видео и треков пересылка разрешена только при isPublic=true.
+ * Обычный текст и неподдерживаемые типы пока возвращает без изменений.
  *
  * @param {string} content - Содержимое исходного сообщения
  * @param {number} senderId - Идентификатор отправителя
@@ -115,6 +123,80 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       400,
       'INVALID_SHARED_ENTITY'
     );
+  }
+
+  if (entity.type === 'video' || entity.type === 'track') {
+    const isVideo = entity.type === 'video';
+    const model = isVideo ? Video : Music;
+    const dbType = isVideo ? 'Video' : 'Music';
+
+    // Получает исходную запись вместе с владельцем.
+    const media = await model.findByPk(entity.id, {
+      include: [
+        {
+          model: User,
+          as: 'uploader',
+          attributes: ['id', 'name', 'avatarUrl'],
+        },
+      ],
+    });
+
+    // Даже владелец не может переслать приватный файл.
+    if (!media || media.isPublic !== true) {
+      throw createError(
+        'Медиа недоступно для пересылки',
+        404,
+        'SHARED_MEDIA_NOT_FOUND'
+      );
+    }
+
+    const [likesCount, commentsCount] = await Promise.all([
+      Like.count({
+        where: {
+          targetType: dbType,
+          targetId: media.id,
+        },
+      }),
+      Comment.count({
+        where: {
+          targetType: dbType,
+          targetId: media.id,
+        },
+      }),
+    ]);
+
+    // Формирует единый формат карточки, сохраняя поля для плееров.
+    return serializeSharedEntity({
+      id: media.id,
+      type: entity.type,
+      mediaType: isVideo ? 'video' : 'audio',
+      author: normalizeAuthor(media.uploader),
+      title: media.title,
+      text: media.description ?? null,
+      mediaUrl: isVideo ? media.videoUrl : media.audioUrl,
+      duration: media.duration,
+      date: media.updatedAt ?? media.createdAt,
+
+      ...(isVideo
+        ? {
+            videoUrl: media.videoUrl,
+            thumbnailUrl: media.thumbnailUrl,
+            previewUrl: media.previewUrl,
+          }
+        : {
+            audioUrl: media.audioUrl,
+            coverUrl: media.coverUrl ?? null,
+            artist: media.artist,
+          }),
+
+      stats: {
+        likesCount,
+        commentsCount,
+        ...(isVideo
+          ? { viewsCount: media.viewsCount ?? 0 }
+          : { playsCount: media.playsCount ?? 0 }),
+      },
+    });
   }
 
   if (entity.type === 'comment') {
