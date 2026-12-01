@@ -261,7 +261,7 @@ const messageService = {
       throw createError('Получатель не найден', 404, 'USER_NOT_FOUND');
     }
 
-    // Проверяет пересылаемый пост до сохранения сообщения.
+    // Проверяет пересылаемую сущность до сохранения сообщения.
     const verifiedContent = await resolveSharedMessageContent(
       content.trim(),
       currentUserId

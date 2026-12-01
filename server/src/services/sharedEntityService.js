@@ -1,16 +1,55 @@
 
 const postService = require('./postService');
+const newsService = require('./newsService');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
+const SUPPORTED_TYPES = new Set(['post', 'photo', 'news']);
 
 /**
- * Проверяет пересылаемый пост и формирует его содержимое из данных БД.
+ * Приводит автора сущности к единому формату.
  *
- * Обычный текст и остальные типы сущностей пока возвращает без изменений.
- * Пересылать можно только существующие публичные посты.
+ * @param {Object|null} user - Автор из модели Sequelize
+ * @returns {Object|null} Данные автора для карточки.
+ */
+const normalizeAuthor = (user) => {
+  if (!user) return null;
+
+  return {
+    id: user.id,
+    name: user.name,
+    avatarUrl: user.avatarUrl ?? null,
+  };
+};
+
+/**
+ * Преобразует проверенную сущность в содержимое сообщения.
  *
- * @param {string} content - Содержимое сообщения
+ * @param {Object} entity - Сущность, сформированная сервером
+ * @returns {string} JSON-строка для сохранения.
+ */
+const serializeSharedEntity = (entity) => {
+  const content = JSON.stringify(entity);
+
+  if (content.length > MAX_MESSAGE_LENGTH) {
+    throw createError(
+      'Пересылаемая сущность превышает допустимую длину сообщения',
+      400,
+      'SHARED_ENTITY_TOO_LARGE'
+    );
+  }
+
+  return content;
+};
+
+/**
+ * Проверяет пересылаемую сущность и формирует данные из БД.
+ *
+ * Для постов и фотографий проверяет публичность.
+ * Для фотографий дополнительно проверяет тип записи Post.
+ * Обычный текст и остальные типы сущностей пока не изменяет.
+ *
+ * @param {string} content - Содержимое исходного сообщения
  * @param {number} senderId - Идентификатор отправителя
  * @returns {Promise<string>} Проверенное содержимое сообщения.
  */
@@ -20,7 +59,7 @@ const resolveSharedMessageContent = async (content, senderId) => {
   try {
     entity = JSON.parse(content);
   } catch {
-    // Обычное текстовое сообщение не требует проверки сущности.
+    // Обычное сообщение не требует поиска сущности в БД.
     return content;
   }
 
@@ -28,41 +67,61 @@ const resolveSharedMessageContent = async (content, senderId) => {
     !entity ||
     typeof entity !== 'object' ||
     Array.isArray(entity) ||
-    entity.type !== 'post'
+    !SUPPORTED_TYPES.has(entity.type)
   ) {
     return content;
   }
 
   if (!Number.isSafeInteger(entity.id) || entity.id <= 0) {
     throw createError(
-      'Некорректный идентификатор поста',
+      'Некорректный идентификатор сущности',
       400,
       'INVALID_SHARED_ENTITY'
     );
   }
 
-  // Проверяет существование поста и право отправителя на его чтение.
-  const { post } = await postService.getPostById(entity.id, senderId);
+  if (entity.type === 'news') {
+    // Новости не имеют поля isPublic и доступны через общий API.
+    const { news } = await newsService.getNewsById(
+      entity.id,
+      senderId
+    );
 
-  // Кнопка «Поделиться» доступна только для публичных постов.
-  // Сервер повторяет это ограничение независимо от интерфейса.
-  if (post.isPublic !== true) {
+    return serializeSharedEntity({
+      id: news.id,
+      type: 'news',
+      author: normalizeAuthor(news.uploader),
+      title: news.title ?? null,
+      text: news.text ?? null,
+      mediaUrl: news.newsUrl ?? null,
+      date: news.updatedAt ?? news.createdAt,
+      stats: {
+        likesCount: news.likesCount ?? 0,
+        viewsCount: news.viewsCount ?? 0,
+        commentsCount: news.commentsCount ?? 0,
+      },
+    });
+  }
+
+  // Пост и фотография хранятся в одной модели Post.
+  const { post } = await postService.getPostById(
+    entity.id,
+    senderId
+  );
+
+  const isInvalidPhoto =
+    entity.type === 'photo' && post.type !== 'image';
+
+  if (post.isPublic !== true || isInvalidPhoto) {
+    // Не подтверждает существование недоступной сущности.
     throw createError('Пост не найден', 404, 'POST_NOT_FOUND');
   }
 
-  // Формирует содержимое только из достоверных серверных данных.
-  const sharedPost = {
+  const sharedEntity = {
     id: post.id,
-    type: 'post',
-    author: post.author
-      ? {
-          id: post.author.id,
-          name: post.author.name,
-          avatarUrl: post.author.avatarUrl,
-        }
-      : null,
+    type: entity.type,
+    author: normalizeAuthor(post.author),
     title: null,
-    text: post.text ?? null,
     mediaUrl: post.postUrl ?? null,
     date: post.updatedAt ?? post.createdAt,
     stats: {
@@ -71,17 +130,11 @@ const resolveSharedMessageContent = async (content, senderId) => {
     },
   };
 
-  const normalizedContent = JSON.stringify(sharedPost);
-
-  if (normalizedContent.length > MAX_MESSAGE_LENGTH) {
-    throw createError(
-      'Пересылаемый пост превышает допустимую длину сообщения',
-      400,
-      'SHARED_ENTITY_TOO_LARGE'
-    );
+  if (entity.type === 'post') {
+    sharedEntity.text = post.text ?? null;
   }
 
-  return normalizedContent;
+  return serializeSharedEntity(sharedEntity);
 };
 
 module.exports = { resolveSharedMessageContent };
