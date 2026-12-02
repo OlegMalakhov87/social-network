@@ -849,7 +849,6 @@ test('Скрытое сообщение нельзя переслать повт
   }
 });
 
-
 test('Повторная пересылка вложенной сущности пока не поддерживается', async () => {
   const author = await createUser('source-author');
   const participant = await createUser('source-participant');
@@ -876,15 +875,9 @@ test('Повторная пересылка вложенной сущности 
     });
 
     await assert.rejects(
-      () =>
-        messageService.sendMessage(
-          participant.id,
-          receiver.id,
-          content
-        ),
+      () => messageService.sendMessage(participant.id, receiver.id, content),
       (error) =>
-        error.statusCode === 400 &&
-        error.code === 'NESTED_SHARE_NOT_SUPPORTED'
+        error.statusCode === 400 && error.code === 'NESTED_SHARE_NOT_SUPPORTED'
     );
 
     // При отказе новое сообщение не должно сохраняться.
@@ -905,3 +898,102 @@ test('Повторная пересылка вложенной сущности 
   }
 });
 
+test('Пересланный видеопост сохраняет тип медиа и адреса превью', async () => {
+  const author = await createUser('video-post-author');
+  const receiver = await createUser('video-post-receiver');
+
+  let post;
+  let messageId;
+
+  try {
+    post = await Post.create({
+      userId: author.id,
+      type: 'video',
+      text: 'Описание видеопоста',
+      postUrl: '/uploads/post-video.mp4',
+      thumbnailUrl: '/uploads/post-thumbnail.jpg',
+      previewUrl: '/uploads/post-preview.mp4',
+      isPublic: true,
+    });
+
+    const result = await messageService.sendMessage(
+      author.id,
+      receiver.id,
+      JSON.stringify({
+        type: 'post',
+        id: post.id,
+        mediaType: 'image',
+        thumbnailUrl: '/uploads/fake-thumbnail.jpg',
+      })
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'post');
+    assert.equal(shared.mediaType, 'video');
+    assert.equal(shared.mediaUrl, post.postUrl);
+    assert.equal(shared.thumbnailUrl, post.thumbnailUrl);
+    assert.equal(shared.previewUrl, post.previewUrl);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+
+    if (post) await post.destroy();
+
+    await receiver.destroy();
+    await author.destroy();
+  }
+});
+
+test('Пересланная видеоновость сохраняет тип медиа и адреса превью', async () => {
+  const author = await createUser('video-news-author');
+  const receiver = await createUser('video-news-receiver');
+
+  let news;
+  let messageId;
+
+  try {
+    news = await News.create({
+      uploadedBy: author.id,
+      title: 'Видеоновость',
+      text: 'Описание новости',
+      category: 'general',
+      type: 'video',
+      newsUrl: '/uploads/news-video.mp4',
+      thumbnailUrl: '/uploads/news-thumbnail.jpg',
+      previewUrl: '/uploads/news-preview.mp4',
+    });
+
+    const result = await messageService.sendMessage(
+      author.id,
+      receiver.id,
+      JSON.stringify({
+        type: 'news',
+        id: news.id,
+        mediaType: 'image',
+      })
+    );
+
+    messageId = result.message.id;
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'news');
+    assert.equal(shared.mediaType, 'video');
+    assert.equal(shared.mediaUrl, news.newsUrl);
+    assert.equal(shared.thumbnailUrl, news.thumbnailUrl);
+    assert.equal(shared.previewUrl, news.previewUrl);
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+
+    if (news) await news.destroy();
+
+    await receiver.destroy();
+    await author.destroy();
+  }
+});

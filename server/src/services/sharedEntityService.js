@@ -324,6 +324,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     return serializeSharedEntity({
       id: news.id,
       type: 'news',
+      mediaType: news.type,
+      thumbnailUrl: news.type === 'video' ? (news.thumbnailUrl ?? null) : null,
+      previewUrl: news.type === 'video' ? (news.previewUrl ?? null) : null,
       author: normalizeAuthor(news.uploader),
       title: news.title ?? null,
       text: news.text ?? null,
@@ -350,6 +353,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
   const sharedEntity = {
     id: post.id,
     type: entity.type,
+    mediaType: post.type,
+    thumbnailUrl: post.type === 'video' ? (post.thumbnailUrl ?? null) : null,
+    previewUrl: post.type === 'video' ? (post.previewUrl ?? null) : null,
     author: normalizeAuthor(post.author),
     title: null,
     mediaUrl: post.postUrl ?? null,

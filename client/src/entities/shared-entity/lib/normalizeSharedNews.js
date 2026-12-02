@@ -7,6 +7,9 @@
 export const normalizeSharedNews = (news) => ({
   id: news.id,
   type: 'news',
+  mediaType: news.type,
+  thumbnailUrl: news.type === 'video' ? (news.thumbnailUrl ?? null) : null,
+  previewUrl: news.type === 'video' ? (news.previewUrl ?? null) : null,
   author: news.uploader || null,
   title: news.title || null,
   text: news.text || null,
