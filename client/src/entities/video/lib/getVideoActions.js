@@ -4,6 +4,7 @@
  * @param {Object} params - Параметры действий
  * @param {Object} params.video - Видео
  * @param {boolean} params.isOwn - Признак владельца видео
+ * @param {Function} [params.onShare] - Обработчик пересылки видео
  * @param {Function} [params.toggleLike] - Обработчик лайка
  * @param {Function} [params.toggleComments] - Обработчик комментариев
  * @param {Function} [params.addToLibrary] - Обработчик добавления в библиотеку
@@ -15,6 +16,7 @@
 export const getVideoActions = ({
   video,
   isOwn,
+  onShare,
   toggleLike,
   toggleComments,
   addToLibrary,
@@ -43,6 +45,16 @@ export const getVideoActions = ({
       disabled: disabledButton,
     },
   ];
+
+  if (video.isPublic === true) {
+    actions.push({
+      key: 'share',
+      icon: '↗️',
+      label: '',
+      ariaLabel: 'Поделиться',
+      onClick: () => onShare?.(),
+    });
+  }
 
   if (isOwn) {
     actions.push({

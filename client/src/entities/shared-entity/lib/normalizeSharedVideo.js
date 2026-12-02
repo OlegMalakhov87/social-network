@@ -1,17 +1,22 @@
 /**
- * Приводит видео к карточке общей сущности.
+ * Приводит видео к формату пересылаемой сущности.
  *
- * @param {Object} video - Видео
- * @returns {Object} Карточка общей сущности
+ * @param {Object} video - Исходное видео
+ * @returns {Object} Данные пересылаемой карточки.
  */
 export const normalizeSharedVideo = (video) => ({
   id: video.id,
   type: 'video',
-  author: video.uploader || null,
-  title: video.title || null,
-  text: video.description || null,
-  mediaUrl: video.videoUrl || null,
-  date: (video.updatedAt ?? video.createdAt) || null,
+  mediaType: 'video',
+  author: video.uploader ?? null,
+  title: video.title ?? null,
+  text: video.description ?? null,
+  mediaUrl: video.videoUrl ?? null,
+  videoUrl: video.videoUrl ?? null,
+  thumbnailUrl: video.thumbnailUrl ?? null,
+  previewUrl: video.previewUrl ?? null,
+  duration: video.duration ?? null,
+  date: video.updatedAt ?? video.createdAt ?? null,
   stats: {
     likesCount: video.likesCount ?? 0,
     viewsCount: video.viewsCount ?? 0,

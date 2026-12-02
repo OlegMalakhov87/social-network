@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 
+import { normalizeSharedVideo } from '../../../../entities/shared-entity';
 import { Video } from '../../../../entities/video';
+import { useShareEntity } from '../../../../features/shared-entities';
 import { useInfiniteScrollTrigger } from '../../../../shared/hooks';
 import {
   ContentRefetchOverlay,
@@ -71,6 +74,13 @@ export const VideosTab = ({
   updateVideo,
   deleteVideo,
 }) => {
+  const navigate = useNavigate();
+
+  const { shareEntity } = useShareEntity({
+    normalizeFn: normalizeSharedVideo,
+    onSuccess: () => navigate('/messages'),
+  });
+
   const videosRef = useRef(videos);
   // Оставляет в эффекте актуальный список без повторной подписки на каждый ответ.
   videosRef.current = videos;
@@ -148,6 +158,7 @@ export const VideosTab = ({
               renderEntity={(entity) => (
                 <Video
                   video={entity}
+                  onShareEntity={shareEntity}
                   currentUser={currentUser}
                   isOwnProfile={isOwnProfile}
                   mode={mode}

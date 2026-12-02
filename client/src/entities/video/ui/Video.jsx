@@ -18,6 +18,7 @@ import {
  *
  * @param {Object} props - Свойства компонента.
  * @param {Object} props.video - Видео.
+ * @param {Function} props.onShareEntity - Обработчик пересылки видео.
  * @param {Object} props.currentUser - Текущий пользователь.
  * @param {boolean} props.isOwnProfile - Признак своего профиля.
  * @param {Object} props.currentVideo - Текущее видео.
@@ -36,6 +37,7 @@ import {
 
 export const Video = ({
   video,
+  onShareEntity,
   currentUser,
   isOwnProfile,
   currentVideo,
@@ -65,6 +67,7 @@ export const Video = ({
   const actions = getVideoActions({
     video,
     isOwn,
+    onShare: () => onShareEntity?.(video),
     addToLibrary,
     deleteFromLibrary,
     toggleLike,
