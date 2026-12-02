@@ -160,12 +160,28 @@ export const DialogsPage = () => {
   }, [navigate]);
 
   /**
-   * Открывает видео сообщения.
+   * Открывает пересланное видео в существующем плеере.
+   * Приводит формат общей сущности к формату VideoPlayer.
    *
-   * @param {Object} video - Данные видео
+   * @param {Object} entity - Пересланная сущность
    * @returns {void}
    */
-  const handleOpenVideo = useCallback((video) => setMessageVideo(video), []);
+  const handleOpenVideo = useCallback((entity) => {
+    if (!entity || (entity.mediaType !== 'video' && entity.type !== 'video')) {
+      return;
+    }
+
+    setMessageVideo({
+      id: entity.id,
+      title: entity.title || 'Видео',
+      videoUrl: entity.videoUrl || entity.mediaUrl,
+      description: entity.text ?? null,
+      createdAt: entity.date,
+      likesCount: entity.stats?.likesCount ?? 0,
+      viewsCount: entity.stats?.viewsCount ?? 0,
+      commentsCount: entity.stats?.commentsCount ?? 0,
+    });
+  }, []);
 
   const handleCloseVideo = useCallback(() => setMessageVideo(null), []);
 

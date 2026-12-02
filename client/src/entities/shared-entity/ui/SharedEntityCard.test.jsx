@@ -1,0 +1,76 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import { SharedEntityCard } from './SharedEntityCard';
+
+test('Видеопост использует обложку и открывается по нажатию', () => {
+  const onPlayMedia = jest.fn();
+
+  const entity = {
+    id: 15,
+    type: 'post',
+    mediaType: 'video',
+    mediaUrl: '/uploads/post-video.mp4',
+    thumbnailUrl: '/uploads/post-thumbnail.jpg',
+    previewUrl: '/uploads/post-preview.mp4',
+    text: 'Описание видеопоста',
+    author: { name: 'Автор' },
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} onPlayMedia={onPlayMedia} />);
+
+  const image = screen.getByAltText('Видео');
+
+  expect(image.getAttribute('src')).toBe(entity.thumbnailUrl);
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Воспроизвести',
+    })
+  );
+
+  expect(onPlayMedia).toHaveBeenCalledWith(entity);
+});
+
+test('Видеоновость показывает название и обложку', () => {
+  const entity = {
+    id: 20,
+    type: 'news',
+    mediaType: 'video',
+    title: 'Видеоновость',
+    mediaUrl: '/uploads/news-video.mp4',
+    thumbnailUrl: '/uploads/news-thumbnail.jpg',
+    previewUrl: '/uploads/news-preview.mp4',
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} onPlayMedia={jest.fn()} />);
+
+  expect(screen.getByText('Видеоновость')).toBeTruthy();
+
+  expect(screen.getByAltText('Видеоновость').getAttribute('src')).toBe(
+    entity.thumbnailUrl
+  );
+});
+
+test('Обычное изображение не отображается как видео', () => {
+  const entity = {
+    id: 25,
+    type: 'photo',
+    mediaType: 'image',
+    mediaUrl: '/uploads/photo.jpg',
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} />);
+
+  expect(screen.getByAltText('Изображение').getAttribute('src')).toBe(
+    entity.mediaUrl
+  );
+
+  expect(
+    screen.queryByRole('button', {
+      name: 'Воспроизвести',
+    })
+  ).toBeNull();
+});

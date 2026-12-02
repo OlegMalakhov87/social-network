@@ -8,7 +8,6 @@ import {
   MediaPreview,
   Text,
 } from '../../../shared/ui';
-import { isPlayable } from '../../../shared/utils';
 
 import style from './SharedEntityCard.module.css';
 
@@ -20,12 +19,20 @@ import style from './SharedEntityCard.module.css';
  * @param {Function} props.onPlayMedia - Обработчик воспроизведения.
  * @returns {JSX.Element|null} Разметка карточки.
  */
+
 export const SharedEntityCard = ({ entity, onPlayMedia }) => {
   if (!entity) return null;
 
   const statsItems = getStatsItems(entity);
 
-  const playable = isPlayable(entity);
+  const isVideo = entity.mediaType === 'video' || entity.type === 'video';
+
+  // Сохраняет отображение старых изображений, у которых нет mediaType.
+  const isImage =
+    !isVideo &&
+    (entity.mediaType === 'image' ||
+      entity.type === 'photo' ||
+      (!entity.mediaType && entity.type !== 'track'));
 
   return (
     <BaseCard
@@ -37,14 +44,23 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
       }
       content={
         <EntityContent>
-          {/* Отрисовывает медиа по типу сущности. */}
-          {entity.mediaUrl && (
+          {entity.title && (
+            <Text as="h4" variant="body2">
+              {entity.title}
+            </Text>
+          )}
+
+          {entity.mediaUrl && (isVideo || isImage) && (
             <div className={style.mediaWrapper}>
-              {playable ? (
+              {isVideo ? (
                 <MediaPreview
-                  src={entity.mediaUrl}
-                  alt={entity.title || 'Медиа'}
-                  clickable={true}
+                  item={entity}
+                  src={entity.thumbnailUrl}
+                  preview={entity.previewUrl}
+                  type="video"
+                  alt={entity.title || 'Видео'}
+                  fallback="/no-thumbnail-1200x720.png"
+                  clickable={Boolean(onPlayMedia)}
                   onClick={() => onPlayMedia?.(entity)}
                 />
               ) : (
@@ -58,7 +74,7 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
             </div>
           )}
 
-          {entity.text && <Text linkifyText={true}>{entity.text}</Text>}
+          {entity.text && <Text linkify={true}>{entity.text}</Text>}
         </EntityContent>
       }
       footer={<EntityStats items={statsItems} />}
