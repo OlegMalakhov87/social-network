@@ -1,4 +1,4 @@
-import { classNames, handleKeyboardClick } from '../../../utils';
+import { classNames } from '../../../utils';
 
 import style from './IconButton.module.css';
 
@@ -38,8 +38,6 @@ export const IconButton = ({
       )}
       onClick={onClick}
       aria-label={ariaLabel}
-      onKeyDown={(e) => handleKeyboardClick(e, onClick)}
-      tabIndex={0}
       disabled={disabled}
     >
       {icon}

@@ -1,4 +1,4 @@
-import { classNames, handleKeyboardClick } from '../../../utils';
+import { classNames } from '../../../utils';
 
 import style from './ActionChip.module.css';
 
@@ -37,7 +37,6 @@ export const ActionChip = ({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      onKeyDown={(e) => handleKeyboardClick(e, onClick)}
     >
       {icon && <span className={style.icon}>{icon}</span>}
 

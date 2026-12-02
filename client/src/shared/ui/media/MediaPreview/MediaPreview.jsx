@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, IconButton, Image } from '../../../ui';
-import {
-  classNames,
-  formatDuration,
-  handleKeyboardClick,
-} from '../../../utils';
+import { classNames, formatDuration } from '../../../utils';
 
 import styles from './MediaPreview.module.css';
 
@@ -100,9 +96,6 @@ export const MediaPreview = ({
       )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onKeyDown={clickable ? (e) => handleKeyboardClick(e, onClick) : undefined}
-      role={clickable ? 'button' : undefined}
-      tabIndex={clickable ? 0 : undefined}
     >
       <Image
         src={src}
