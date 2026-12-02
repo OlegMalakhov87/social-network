@@ -17,6 +17,7 @@ import {
   SectionCard,
 } from '../../../shared/ui';
 import { classNames } from '../../../shared/utils';
+import { useAudioPlayer } from '../../../widgets/audio-player';
 import { ChatGrid, DialogsGrid } from '../../../widgets/dialogs-list';
 import { VideoPlayer } from '../../../widgets/video-player';
 
@@ -104,6 +105,8 @@ export const DialogsPage = () => {
   const onlineMap = useOnline(selectedUser?.id);
   const partnerOnline = onlineMap.get(selectedUser?.id) ?? false;
 
+  const { currentTrack, playTrack, togglePlay } = useAudioPlayer();
+
   /**
    * Отправляет выбранную сущность после открытия диалога.
    * При отказе показывает сообщение сервера и сбрасывает
@@ -113,8 +116,7 @@ export const DialogsPage = () => {
     if (!selectedUser?.id) return;
 
     void sendSharedEntity(selectedUser.id).catch((error) => {
-      // Не повторяет автоматически неудачную пересылку
-      // при следующем выборе собеседника.
+      // Не повторяет автоматически неудачную пересылку при следующем выборе собеседника.
       clearSharedEntity();
 
       notify.error(getApiErrorDisplay(error, 'Не удалось переслать сообщение'));
@@ -160,28 +162,58 @@ export const DialogsPage = () => {
   }, [navigate]);
 
   /**
-   * Открывает пересланное видео в существующем плеере.
-   * Приводит формат общей сущности к формату VideoPlayer.
+   * Запускает пересланный трек или открывает видео.
+   *
+   * Использует существующие плееры приложения.
    *
    * @param {Object} entity - Пересланная сущность
    * @returns {void}
    */
-  const handleOpenVideo = useCallback((entity) => {
-    if (!entity || (entity.mediaType !== 'video' && entity.type !== 'video')) {
-      return;
-    }
+  const handlePlayMedia = useCallback(
+    (entity) => {
+      if (!entity) return;
 
-    setMessageVideo({
-      id: entity.id,
-      title: entity.title || 'Видео',
-      videoUrl: entity.videoUrl || entity.mediaUrl,
-      description: entity.text ?? null,
-      createdAt: entity.date,
-      likesCount: entity.stats?.likesCount ?? 0,
-      viewsCount: entity.stats?.viewsCount ?? 0,
-      commentsCount: entity.stats?.commentsCount ?? 0,
-    });
-  }, []);
+      if (entity.type === 'track') {
+        const track = {
+          id: entity.id,
+          title: entity.title,
+          artist: entity.artist,
+          audioUrl: entity.audioUrl ?? entity.mediaUrl,
+          coverUrl: entity.coverUrl ?? null,
+          duration: entity.duration,
+        };
+
+        if (!track.audioUrl) return;
+
+        // Повторное нажатие переключает воспроизведение
+        // уже выбранного трека.
+        if (currentTrack?.id === track.id) {
+          togglePlay();
+        } else {
+          // Один пересланный трек образует очередь из одного элемента.
+          playTrack(track);
+        }
+
+        return;
+      }
+
+      if (entity.mediaType !== 'video' && entity.type !== 'video') {
+        return;
+      }
+
+      setMessageVideo({
+        id: entity.id,
+        title: entity.title || 'Видео',
+        videoUrl: entity.videoUrl ?? entity.mediaUrl,
+        description: entity.text ?? null,
+        createdAt: entity.date,
+        likesCount: entity.stats?.likesCount ?? 0,
+        viewsCount: entity.stats?.viewsCount ?? 0,
+        commentsCount: entity.stats?.commentsCount ?? 0,
+      });
+    },
+    [currentTrack?.id, playTrack, togglePlay]
+  );
 
   const handleCloseVideo = useCallback(() => setMessageVideo(null), []);
 
@@ -237,7 +269,7 @@ export const DialogsPage = () => {
               onUpdateMessage={updateMessage}
               onToggleLike={toggleLike}
               onBack={handleBack}
-              onPlayMedia={handleOpenVideo}
+              onPlayMedia={handlePlayMedia}
               markAsRead={handleMarkAsRead}
               onClearChat={clearChat}
               partnerOnline={partnerOnline}

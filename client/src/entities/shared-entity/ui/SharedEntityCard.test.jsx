@@ -74,3 +74,38 @@ test('Обычное изображение не отображается как
     })
   ).toBeNull();
 });
+
+test('Аудиотрек показывает обложку и вызывает обработчик воспроизведения', () => {
+  const onPlayMedia = jest.fn();
+
+  const entity = {
+    id: 12,
+    type: 'track',
+    mediaType: 'audio',
+    title: 'Тестовый трек',
+    artist: 'Тестовый исполнитель',
+    mediaUrl: '/uploads/track.mp3',
+    audioUrl: '/uploads/track.mp3',
+    coverUrl: '/uploads/cover.jpg',
+    duration: 180,
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} onPlayMedia={onPlayMedia} />);
+
+  expect(screen.getByText('Тестовый трек')).toBeTruthy();
+  expect(screen.getByText('Тестовый исполнитель')).toBeTruthy();
+
+  const cover = screen.getByAltText('Тестовый трек');
+
+  expect(cover.getAttribute('src')).toBe(entity.coverUrl);
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Воспроизвести',
+    })
+  );
+
+  expect(onPlayMedia).toHaveBeenCalledTimes(1);
+  expect(onPlayMedia).toHaveBeenCalledWith(entity);
+});

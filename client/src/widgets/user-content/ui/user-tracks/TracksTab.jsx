@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 
+import { normalizeSharedTrack } from '../../../../entities/shared-entity';
 import { Track } from '../../../../entities/track';
+import { useShareEntity } from '../../../../features/shared-entities';
 import { useInfiniteScrollTrigger } from '../../../../shared/hooks';
 import {
   ContentRefetchOverlay,
@@ -73,6 +76,13 @@ export const TracksTab = ({
   onCommentChange,
   onRetry,
 }) => {
+  const navigate = useNavigate();
+
+  const { shareEntity } = useShareEntity({
+    normalizeFn: normalizeSharedTrack,
+    onSuccess: () => navigate('/messages'),
+  });
+
   const tracksRef = useRef(tracks);
   // Оставляет в эффекте актуальный список без повторной подписки на каждый ответ.
   tracksRef.current = tracks;
@@ -143,6 +153,7 @@ export const TracksTab = ({
               <Track
                 track={item}
                 allTracks={tracks}
+                onShareEntity={shareEntity}
                 currentTrack={currentTrack}
                 isPlaying={isPlaying}
                 currentUser={currentUser}

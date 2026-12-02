@@ -27,12 +27,9 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
 
   const isVideo = entity.mediaType === 'video' || entity.type === 'video';
 
-  // Сохраняет отображение старых изображений, у которых нет mediaType.
-  const isImage =
-    !isVideo &&
-    (entity.mediaType === 'image' ||
-      entity.type === 'photo' ||
-      (!entity.mediaType && entity.type !== 'track'));
+  const isTrack = entity.type === 'track' || entity.mediaType === 'audio';
+
+  const isImage = entity.type === 'photo' || entity.mediaType === 'image';
 
   return (
     <BaseCard
@@ -50,7 +47,11 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
             </Text>
           )}
 
-          {entity.mediaUrl && (isVideo || isImage) && (
+          {isTrack && entity.artist && (
+            <Text variant="body2">{entity.artist}</Text>
+          )}
+
+          {entity.mediaUrl && (isVideo || isTrack || isImage) && (
             <div className={style.mediaWrapper}>
               {isVideo ? (
                 <MediaPreview
@@ -60,6 +61,16 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
                   type="video"
                   alt={entity.title || 'Видео'}
                   fallback="/no-thumbnail-1200x720.png"
+                  clickable={Boolean(onPlayMedia)}
+                  onClick={() => onPlayMedia?.(entity)}
+                />
+              ) : isTrack ? (
+                <MediaPreview
+                  item={entity}
+                  src={entity.coverUrl}
+                  type="image"
+                  alt={entity.title || 'Обложка трека'}
+                  fallback="/no-cover-640x360.png"
                   clickable={Boolean(onPlayMedia)}
                   onClick={() => onPlayMedia?.(entity)}
                 />

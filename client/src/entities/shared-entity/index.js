@@ -5,6 +5,7 @@ export { normalizeSharedMessage } from './lib/normalizeSharedMessage'; // При
 export { normalizeSharedNews } from './lib/normalizeSharedNews'; // Приводит новость к карточке общей сущности.
 export { normalizeSharedPhoto } from './lib/normalizeSharedPhoto'; // Приводит фотографию к карточке общей сущности.
 export { normalizeSharedPost } from './lib/normalizeSharedPost'; // Приводит пост к карточке общей сущности.
+export { normalizeSharedTrack } from './lib/normalizeSharedTrack'; // Приводит трек к карточке общей сущности.
 
 export { getStatsItems } from './model/getStatsItems'; // Возвращает показатели статистики сущности.
 

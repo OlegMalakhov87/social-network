@@ -19,6 +19,7 @@ import {
  * @param {Object} props - Свойства компонента.
  * @param {Object} props.track - Трек.
  * @param {Array<Object>} props.allTracks - Треки очереди.
+ * @param {Function} props.onShareEntity - Обработчик пересылки трека.
  * @param {Object} props.currentTrack - Текущий трек.
  * @param {boolean} props.isPlaying - Признак воспроизведения.
  * @param {Object} props.currentUser - Текущий пользователь.
@@ -39,6 +40,7 @@ import {
 export const Track = ({
   track,
   allTracks,
+  onShareEntity,
   currentTrack,
   isPlaying,
   currentUser,
@@ -77,6 +79,7 @@ export const Track = ({
   const actions = getTrackActions({
     track,
     isOwn,
+    onShare: () => onShareEntity?.(track),
     addToLibrary,
     deleteFromLibrary,
     toggleLike,
