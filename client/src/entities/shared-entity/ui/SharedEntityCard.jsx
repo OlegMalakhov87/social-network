@@ -123,7 +123,22 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
           )}
         </EntityContent>
       }
-      footer={<EntityStats items={statsItems} />}
+      footer={
+        statsItems.length > 0 ? (
+          <div
+            className={style.publicationStats}
+            role="group"
+            aria-label="Статистика оригинала"
+          >
+            <span className={style.publicationStatsLabel}>Оригинал</span>
+
+            <EntityStats
+              items={statsItems}
+              className={style.publicationStatsValues}
+            />
+          </div>
+        ) : null
+      }
     />
   );
 };

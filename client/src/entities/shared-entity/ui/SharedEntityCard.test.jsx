@@ -139,3 +139,26 @@ test('Длинное описание можно развернуть и све�
 
   expect(screen.getByRole('button', { name: 'Читать полностью' })).toBeTruthy();
 });
+
+test('Статистика пересланной сущности имеет понятную подпись', () => {
+  const entity = {
+    id: 42,
+    type: 'news',
+    title: 'Тестовая новость',
+    stats: {
+      likesCount: 2,
+      commentsCount: 3,
+      viewsCount: 15,
+    },
+  };
+
+  render(<SharedEntityCard entity={entity} />);
+
+  expect(
+    screen.getByRole('group', {
+      name: 'Статистика оригинала',
+    })
+  ).toBeInTheDocument();
+
+  expect(screen.getByText('Оригинал')).toBeInTheDocument();
+});
