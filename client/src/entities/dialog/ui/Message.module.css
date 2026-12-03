@@ -121,7 +121,6 @@
 
 .editedLabel {
   font-size: var(--font-xs);
-  color: var(--text-tertiary);
   margin-right: var(--space-1);
 }
 
@@ -156,6 +155,30 @@
 
 .message.own:not(.sharedMessage) .messageActions button {
   color: var(--color-white);
+}
+
+.message:not(.sharedMessage) {
+  inline-size: max-content;
+}
+
+.message:not(.sharedMessage) .messageFooter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'actions meta';
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.message:not(.sharedMessage) .messageActions {
+  grid-area: actions;
+  justify-content: flex-start;
+}
+
+.message:not(.sharedMessage) .messageMeta {
+  grid-area: meta;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 @media screen and (max-width: 768px) {
