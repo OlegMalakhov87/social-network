@@ -2,10 +2,13 @@
   width: 100%;
   min-width: 0;
   height: auto;
-  padding: var(--space-3);
+  padding: var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
-/* Уменьшаем отступы только внутри пересланной карточки. */
 .sharedCard > header {
   margin-bottom: var(--space-2);
 }
@@ -41,6 +44,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+  line-clamp: 4;
   overflow: hidden;
 }
 

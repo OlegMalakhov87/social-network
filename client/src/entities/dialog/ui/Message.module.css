@@ -37,7 +37,21 @@
 .message.sharedMessage {
   width: min(86%, 420px);
   max-width: 100%;
-  padding: var(--space-1);
+  padding: var(--space-2);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+  border-inline-start: 3px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.sharedLabel {
+  display: block;
+  padding-inline: var(--space-1);
+  margin-bottom: var(--space-1);
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
 }
 
 .editMode {
@@ -80,12 +94,19 @@
   font-size: var(--font-xs);
 }
 
+.sharedMessage .messageFooter {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-1) 0;
+  border-top: 1px solid var(--border-primary);
+}
+
 .messageMeta {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .messageTime {
@@ -117,13 +138,24 @@
 .messageActions {
   display: flex;
   justify-content: flex-end;
-  width: 100%;
   min-width: 0;
+  max-width: 100%;
 }
 
 .messageActions > * {
-  max-width: 100%;
   min-width: 0;
+  max-width: 100%;
+}
+
+.messageActions button {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+}
+
+.message.own:not(.sharedMessage) .messageActions button {
+  color: var(--color-white);
 }
 
 @media screen and (max-width: 768px) {
@@ -131,12 +163,8 @@
     max-width: 80%;
   }
 }
-@media screen and (max-width: 480px) {
-  .message {
-    max-width: 90%;
-    padding: var(--space-2) var(--space-3);
-  }
 
+@media (max-width: 480px) {
   .message.sharedMessage {
     width: min(94%, 420px);
   }

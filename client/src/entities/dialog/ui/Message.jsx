@@ -79,14 +79,19 @@ export const Message = ({
   return (
     <>
       <div
+        data-testid="message-wrapper"
         className={classNames(
-          style.message,
-          isOwn ? style.own : style.other,
-          sharedEntity && style.sharedMessage
+          style.messageWrapper,
+          isOwn ? style.own : style.other
         )}
       >
         <div
-          className={classNames(style.message, isOwn ? style.own : style.other)}
+          data-testid="message-bubble"
+          className={classNames(
+            style.message,
+            isOwn ? style.own : style.other,
+            sharedEntity && style.sharedMessage
+          )}
         >
           {isEditing ? (
             <div className={style.editMode}>
@@ -111,7 +116,14 @@ export const Message = ({
               </ButtonGroup>
             </div>
           ) : sharedEntity ? (
-            <SharedEntityCard entity={sharedEntity} onPlayMedia={onPlayMedia} />
+            <>
+              <span className={style.sharedLabel}>↗ Переслано от</span>
+
+              <SharedEntityCard
+                entity={sharedEntity}
+                onPlayMedia={onPlayMedia}
+              />
+            </>
           ) : (
             <Text linkify className={style.messageContent}>
               {message.content}
