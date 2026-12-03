@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Message } from '../../../entities/dialog';
 import { normalizeSharedMessage } from '../../../entities/shared-entity';
@@ -12,7 +12,6 @@ import {
   EntityMeta,
   IconButton,
   InfiniteScrollFooter,
-  StatusBadge,
 } from '../../../shared/ui';
 
 import styles from './ChatGrid.module.css';
@@ -66,15 +65,44 @@ export const ChatGrid = ({
   partnerOnline,
 }) => {
   const navigate = useNavigate();
+
   const messagesListRef = useRef(null);
   const scrollRestoreRef = useRef(null);
   const currentDialogRef = useRef(null);
+  const initializedDialogRef = useRef(null);
   const stickToBottomRef = useRef(true);
 
   /**
-   * Обрабатывает скролл.
-   *
-   * @returns {void}
+   * Загружает предыдущую страницу истории.
+   */
+  const handleLoadOlder = useCallback(() => {
+    const element = messagesListRef.current;
+    const dialogId = selectedUser?.id;
+
+    if (
+      !element ||
+      !dialogId ||
+      initializedDialogRef.current !== dialogId ||
+      scrollRestoreRef.current ||
+      !hasMore ||
+      isLoadingMore ||
+      isLoadingMessages ||
+      !loadMore
+    ) {
+      return;
+    }
+
+    scrollRestoreRef.current = {
+      dialogId,
+      scrollHeight: element.scrollHeight,
+      scrollTop: element.scrollTop,
+    };
+
+    void loadMore();
+  }, [selectedUser?.id, hasMore, isLoadingMore, isLoadingMessages, loadMore]);
+
+  /**
+   * Запоминает, находится ли пользователь внизу переписки.
    */
   const handleScroll = () => {
     const element = messagesListRef.current;
@@ -86,68 +114,73 @@ export const ChatGrid = ({
     stickToBottomRef.current = distanceToBottom < 80;
   };
 
-  /**
-   * Загружает старые сообщения.
-   *
-   * @returns {void}
-   */
-  const handleLoadOlder = useCallback(() => {
-    const element = messagesListRef.current;
-
-    if (
-      !element ||
-      !hasMore ||
-      isLoadingMore ||
-      isLoadingMessages ||
-      !loadMore
-    ) {
-      return;
+  // Ошибочный запрос не должен блокировать повторную загрузку.
+  useEffect(() => {
+    if (messagesError) {
+      scrollRestoreRef.current = null;
     }
-
-    // Запоминаем положение до добавления старых сообщений.
-    scrollRestoreRef.current = {
-      scrollHeight: element.scrollHeight,
-      scrollTop: element.scrollTop,
-    };
-
-    loadMore();
-  }, [hasMore, isLoadingMore, isLoadingMessages, loadMore]);
-
-  const loadMoreRef = useInfiniteScrollTrigger({
-    hasMore: hasMore && !isLoadingMessages,
-    isLoadingMore,
-    onLoadMore: handleLoadOlder,
-    rootRef: messagesListRef,
-    rootMargin: '100px 0px 0px 0px',
-  });
+  }, [messagesError]);
 
   useLayoutEffect(() => {
     const element = messagesListRef.current;
-    if (!element || isLoadingMessages) return;
+    const dialogId = selectedUser?.id;
 
-    // Восстанавливаем положение после подгрузки старой истории.
+    if (!element || !dialogId) return;
+
+    if (currentDialogRef.current !== dialogId) {
+      currentDialogRef.current = dialogId;
+      initializedDialogRef.current = null;
+      scrollRestoreRef.current = null;
+      stickToBottomRef.current = true;
+    }
+
+    if (isLoadingMessages) return;
+
+    const belongsToDialog = messages.every(
+      (message) =>
+        (message.senderId === currentUserId &&
+          message.receiverId === dialogId) ||
+        (message.senderId === dialogId && message.receiverId === currentUserId)
+    );
+
+    if (!belongsToDialog) return;
+
+    const bottom = () =>
+      Math.max(0, element.scrollHeight - element.clientHeight);
+
+    // Первоначальное открытие переписки.
+    if (initializedDialogRef.current !== dialogId) {
+      if (messages.length === 0) return;
+
+      element.scrollTop = bottom();
+      initializedDialogRef.current = dialogId;
+      return;
+    }
+
+    // Восстановление позиции после добавления старой истории.
     if (!isLoadingMore && scrollRestoreRef.current) {
-      const { scrollHeight, scrollTop } = scrollRestoreRef.current;
+      const snapshot = scrollRestoreRef.current;
 
-      element.scrollTop = scrollTop + (element.scrollHeight - scrollHeight);
+      if (snapshot.dialogId === dialogId) {
+        element.scrollTop =
+          snapshot.scrollTop + element.scrollHeight - snapshot.scrollHeight;
+      }
 
       scrollRestoreRef.current = null;
       return;
     }
 
-    // При открытии другого диалога показываем его конец.
-    if (currentDialogRef.current !== selectedUser?.id) {
-      currentDialogRef.current = selectedUser?.id;
-      stickToBottomRef.current = true;
-      element.scrollTop = element.scrollHeight;
-      return;
-    }
-
-    // Новые сообщения прокручивают чат вниз, только если пользователь уже был рядом с концом.
+    // Не мешаем читать историю при появлении новых сообщений.
     if (!isLoadingMore && stickToBottomRef.current) {
-      element.scrollTop = element.scrollHeight;
+      element.scrollTop = bottom();
     }
-  }, [messages, isLoadingMessages, isLoadingMore, selectedUser?.id]);
+  }, [
+    messages,
+    isLoadingMessages,
+    isLoadingMore,
+    selectedUser?.id,
+    currentUserId,
+  ]);
 
   // Отмечает сообщения прочитанными, когда переписка уже загружена.
   useEffect(() => {
@@ -161,64 +194,92 @@ export const ChatGrid = ({
     onSuccess: () => navigate('/messages'),
   });
 
+  const loadMoreRef = useInfiniteScrollTrigger({
+    hasMore:
+      hasMore && !isLoadingMessages && messages.length > 0 && !messagesError,
+    isLoadingMore,
+    onLoadMore: handleLoadOlder,
+    rootRef: messagesListRef,
+    rootMargin: '80px 0px 0px 0px',
+  });
+
   if (!selectedUser?.id) {
     return (
-      <ContentState
-        loading={isLoadingUser}
-        error={userError}
-        isEmpty
-        emptyIcon="💬"
-        emptyTitle="Выберите диалог"
-        emptyDescription="Выберите собеседника, чтобы начать общение"
-      />
+      <div className={styles.chat}>
+        <div className={styles.chatHeader}>
+          <IconButton
+            icon="←"
+            variant="ghost"
+            size="md"
+            onClick={onBack}
+            ariaLabel="Назад к списку диалогов"
+          />
+        </div>
+
+        <ContentState
+          loading={isLoadingUser}
+          error={userError}
+          isEmpty
+          emptyIcon="💬"
+          emptyTitle="Собеседник не найден"
+          emptyDescription="Вернитесь к списку диалогов"
+        />
+      </div>
     );
   }
 
   return (
     <div className={styles.chat}>
       <EntityHeader className={styles.chatHeader}>
-        <IconButton
-          icon="←"
-          variant="ghost"
-          size="md"
-          onClick={onBack}
-          ariaLabel="Назад к списку диалогов"
-        />
-
-        <div
-          className={styles.userInfo}
-          onClick={() =>
-            selectedUser?.id && navigate(`/profile/${selectedUser?.id}`)
-          }
-        >
-          <EntityMeta
-            avatar={selectedUser?.avatarUrl}
-            title={selectedUser?.name}
-            fallback="/user.jpg"
+        <div className={styles.chatHeaderInner}>
+          <IconButton
+            icon="←"
+            variant="ghost"
+            size="md"
+            onClick={onBack}
+            ariaLabel="Назад к списку диалогов"
           />
-          <StatusBadge
-            status={partnerOnline ? 'online' : 'offline'}
-            label={partnerOnline ? 'В сети' : 'Не в сети'}
+
+          <Link
+            to={`/profile/${selectedUser.id}`}
+            className={styles.userInfo}
+            aria-label={`Открыть профиль ${selectedUser.name}`}
+          >
+            <EntityMeta
+              avatar={selectedUser.avatarUrl}
+              title={selectedUser.name}
+              subtitle={partnerOnline ? 'В сети' : 'Не в сети'}
+            />
+          </Link>
+
+          <IconButton
+            icon="🗑️"
+            variant="ghost"
             size="sm"
-            className={styles.statusBadge}
+            onClick={() => onClearChat?.(selectedUser.id)}
+            ariaLabel="Очистить чат"
           />
         </div>
-
-        <IconButton
-          icon="🗑️"
-          variant="ghost"
-          size="sm"
-          onClick={() => onClearChat?.(selectedUser?.id)}
-          ariaLabel="Очистить чат"
-        />
       </EntityHeader>
 
       <div
         ref={messagesListRef}
         className={styles.messagesList}
         onScroll={handleScroll}
+        role="log"
+        aria-label="История сообщений"
       >
         <div ref={loadMoreRef} className={styles.loadMoreTrigger} />
+
+        {messages.length > 0 && (
+          <InfiniteScrollFooter
+            hasMore={hasMore}
+            isLoading={isLoadingMore}
+            error={messagesError}
+            onRetry={handleLoadOlder}
+            endMessage="Сообщений больше нет"
+          />
+        )}
 
         {messages.length === 0 ? (
           <ContentState
@@ -244,16 +305,6 @@ export const ChatGrid = ({
               onDelete={onDeleteMessage}
             />
           ))
-        )}
-
-        {messages.length > 0 && (
-          <InfiniteScrollFooter
-            hasMore={hasMore}
-            isLoading={isLoadingMore}
-            error={messagesError}
-            onRetry={handleLoadOlder}
-            endMessage="Сообщений больше нет"
-          />
         )}
       </div>
       <MessageForm partnerId={selectedUser?.id} onSubmit={onSendMessage} />

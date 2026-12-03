@@ -1,20 +1,23 @@
 .messageFormWrapper {
   display: flex;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  flex-shrink: 0;
   background: var(--surface-card);
   border-top: 1px solid var(--border-primary);
-  align-items: flex-end;
-}
-.chatTextarea {
-  flex: 1;
-  border-radius: var(--radius-full);
 }
 
-@media (max-width: 576px) {
-  .messageFormWrapper {
-    gap: var(--space-2);
-    padding: var(--space-3);
-    align-items: center;
-  }
+.messageFormWrapper .chatTextarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 120px;
+  height: auto;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  field-sizing: content;
+  resize: none;
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
 }

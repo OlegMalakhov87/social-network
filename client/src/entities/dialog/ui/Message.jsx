@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { getMessageActions } from '..';
-import { classNames, formatDate } from '../../../shared/utils';
 import {
   Button,
   ButtonGroup,
@@ -10,6 +9,7 @@ import {
   Text,
   TextArea,
 } from '../../../shared/ui';
+import { classNames, formatDate } from '../../../shared/utils';
 import { SharedEntityCard } from '../../shared-entity';
 
 import style from './Message.module.css';
@@ -80,8 +80,9 @@ export const Message = ({
     <>
       <div
         className={classNames(
-          style.messageWrapper,
-          isOwn ? style.own : style.other
+          style.message,
+          isOwn ? style.own : style.other,
+          sharedEntity && style.sharedMessage
         )}
       >
         <div
@@ -112,25 +113,27 @@ export const Message = ({
           ) : sharedEntity ? (
             <SharedEntityCard entity={sharedEntity} onPlayMedia={onPlayMedia} />
           ) : (
-            <Text linkifyText={true} className={style.messageContent}>
+            <Text linkify className={style.messageContent}>
               {message.content}
             </Text>
           )}
 
           {!isEditing && (
             <div className={style.messageFooter}>
-              <span className={style.messageTime}>
-                {message.isEdited && (
-                  <span className={style.editedLabel}>изм. </span>
-                )}
-                {formatDate(message.updateDate || message.createDate)}
-              </span>
-
-              {isOwn && (
-                <span className={style.messageStatus}>
-                  {message.isRead ? '✓✓' : '✓'}
+              <div className={style.messageMeta}>
+                <span className={style.messageTime}>
+                  {message.isEdited && (
+                    <span className={style.editedLabel}>изм. </span>
+                  )}
+                  {formatDate(message.updateDate || message.createDate)}
                 </span>
-              )}
+
+                {isOwn && (
+                  <span className={style.messageStatus}>
+                    {message.isRead ? '✓✓' : '✓'}
+                  </span>
+                )}
+              </div>
 
               {actions.length > 0 && (
                 <div className={style.messageActions}>

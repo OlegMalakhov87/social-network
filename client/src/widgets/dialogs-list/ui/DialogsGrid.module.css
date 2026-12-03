@@ -3,3 +3,9 @@
   flex-direction: column;
   overflow: auto;
 }
+
+.loadMoreTrigger {
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}

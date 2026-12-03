@@ -12,12 +12,12 @@
 }
 
 .message {
-  max-width: 60%;
-  min-width: 80px;
-  padding: var(--space-3) var(--space-4);
+  max-width: min(82%, 680px);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-xl);
   position: relative;
-  word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .message.own {
@@ -32,6 +32,12 @@
   border-bottom-left-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--border-primary);
+}
+
+.message.sharedMessage {
+  width: min(86%, 420px);
+  max-width: 100%;
+  padding: var(--space-1);
 }
 
 .editMode {
@@ -65,14 +71,21 @@
 }
 
 .messageFooter {
-  font-size: var(--font-xs);
-  opacity: 0.8;
-  text-align: right;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-top: var(--space-2);
+  font-size: var(--font-xs);
+}
+
+.messageMeta {
+  display: flex;
   justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .messageTime {
@@ -103,13 +116,14 @@
 
 .messageActions {
   display: flex;
-  gap: var(--space-1);
-  opacity: 0;
-  transition: opacity var(--transition-fast);
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
 }
 
-.message:hover .messageActions {
-  opacity: 1;
+.messageActions > * {
+  max-width: 100%;
+  min-width: 0;
 }
 
 @media screen and (max-width: 768px) {
@@ -121,5 +135,9 @@
   .message {
     max-width: 90%;
     padding: var(--space-2) var(--space-3);
+  }
+
+  .message.sharedMessage {
+    width: min(94%, 420px);
   }
 }

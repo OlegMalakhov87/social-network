@@ -1,12 +1,49 @@
-.mediaWrapper {
+.sharedCard {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: var(--space-3);
+}
+
+/* Уменьшаем отступы только внутри пересланной карточки. */
+.sharedCard > header {
   margin-bottom: var(--space-2);
+}
+
+.sharedCard > section {
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sharedCard > div:last-child {
+  margin-top: var(--space-2);
+}
+
+.mediaWrapper {
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .image {
+  display: block;
   width: 100%;
-  height: auto;
-  max-height: 200px;
+  height: 100%;
   object-fit: cover;
+}
+
+.description {
+  min-width: 0;
+}
+
+.clampedText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.description > button {
+  padding-left: 0;
 }

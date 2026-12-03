@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Вызывает загрузку следующей страницы при приближении к концу списка.
+ * Вызывает загрузку следующей страницы при появлении
+ * элемента-наблюдателя в области прокрутки.
  *
  * @param {Object} params - Параметры наблюдения
- * @param {boolean} params.hasMore - Есть ещё данные
- * @param {boolean} params.isLoadingMore - Следующая страница уже загружается
- * @param {Function} params.onLoadMore - Загружает следующую страницу
+ * @param {boolean} params.hasMore - Есть ли следующая страница
+ * @param {boolean} params.isLoadingMore - Идёт ли загрузка
+ * @param {Function} params.onLoadMore - Обработчик загрузки
  * @param {string} [params.rootMargin='300px'] - Отступ области наблюдения
- * @param {import('react').RefObject} [params.rootRef] - Ссылка на контейнер прокрутки
- * @returns {import('react').RefObject} Ссылка на элемент в конце списка.
+ * @param {import('react').RefObject} [params.rootRef] - Контейнер прокрутки
+ * @returns {import('react').RefObject} Ссылка на наблюдаемый элемент
  */
 export const useInfiniteScrollTrigger = ({
   hasMore,
@@ -19,12 +20,13 @@ export const useInfiniteScrollTrigger = ({
   rootRef,
 }) => {
   const triggerRef = useRef(null);
-  const root = rootRef?.current ?? null;
 
   useEffect(() => {
     const element = triggerRef.current;
 
     if (!element || !hasMore || isLoadingMore) return;
+
+    const root = rootRef?.current ?? null;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -33,8 +35,8 @@ export const useInfiniteScrollTrigger = ({
         }
       },
       {
-        rootMargin,
         root,
+        rootMargin,
         threshold: 0.1,
       }
     );
@@ -42,7 +44,7 @@ export const useInfiniteScrollTrigger = ({
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [hasMore, isLoadingMore, onLoadMore, rootMargin, root]);
+  }, [hasMore, isLoadingMore, onLoadMore, rootMargin, rootRef]);
 
   return triggerRef;
 };

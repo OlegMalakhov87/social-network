@@ -16,7 +16,6 @@ import {
   SearchField,
   SectionCard,
 } from '../../../shared/ui';
-import { classNames } from '../../../shared/utils';
 import { useAudioPlayer } from '../../../widgets/audio-player';
 import { ChatGrid, DialogsGrid } from '../../../widgets/dialogs-list';
 import { VideoPlayer } from '../../../widgets/video-player';
@@ -66,8 +65,6 @@ export const DialogsPage = () => {
 
   const selectedUser =
     dialogUser ?? (loadedUser?.id === partnerId ? loadedUser : null);
-
-  const showMobileDialogs = partnerId === null;
 
   const {
     messages,
@@ -219,64 +216,55 @@ export const DialogsPage = () => {
 
   return (
     <ErrorBoundary>
-      <PageLayout title="Сообщения">
+      <PageLayout title={partnerId === null ? 'Сообщения' : undefined}>
         <div className={style.page}>
-          <SectionCard
-            className={classNames(
-              style.dialogsCol,
-              showMobileDialogs && style.mobileVisible
-            )}
-          >
-            <SearchField
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Поиск диалога..."
-            />
-
-            <DialogsGrid
-              dialogs={dialogs}
-              onSelect={handleSelect}
-              selectedUserId={selectedUser?.id}
-              isLoading={dialogsLoading}
-              isLoadingMore={dialogsLoadingMore}
-              error={dialogsError}
-              hasMore={dialogsHasMore}
-              loadMore={loadDialogs}
-              onRetry={refetchDialogs}
-            />
-          </SectionCard>
-
-          <SectionCard
-            className={classNames(
-              style.chatCol,
-              !showMobileDialogs && style.mobileVisible
-            )}
-          >
-            <ChatGrid
-              messages={messages}
-              currentUserId={currentUserId}
-              selectedUser={selectedUser}
-              isLoadingMessages={messagesLoading}
-              isLoadingMore={messagesLoadingMore}
-              hasMore={messagesHasMore}
-              messagesError={messagesError}
-              userError={userError}
-              loadMore={loadMessages}
-              onRetry={refetchMessages}
-              isLoadingUser={userLoading}
-              onSendMessage={sendMessage}
-              onDeleteMessage={deleteMessage}
-              onUpdateMessage={updateMessage}
-              onToggleLike={toggleLike}
-              onBack={handleBack}
-              onPlayMedia={handlePlayMedia}
-              markAsRead={handleMarkAsRead}
-              onClearChat={clearChat}
-              partnerOnline={partnerOnline}
-            />
-          </SectionCard>
+          {partnerId === null ? (
+            <SectionCard className={style.dialogsCol}>
+              <SearchField
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Поиск диалога..."
+              />
+              <DialogsGrid
+                dialogs={dialogs}
+                onSelect={handleSelect}
+                selectedUserId={selectedUser?.id}
+                isLoading={dialogsLoading}
+                isLoadingMore={dialogsLoadingMore}
+                error={dialogsError}
+                hasMore={dialogsHasMore}
+                loadMore={loadDialogs}
+                onRetry={refetchDialogs}
+              />
+            </SectionCard>
+          ) : (
+            <div className={style.chatCol}>
+              <ChatGrid
+                messages={messages}
+                currentUserId={currentUserId}
+                selectedUser={selectedUser}
+                isLoadingMessages={messagesLoading}
+                isLoadingMore={messagesLoadingMore}
+                hasMore={messagesHasMore}
+                messagesError={messagesError}
+                userError={userError}
+                loadMore={loadMessages}
+                onRetry={refetchMessages}
+                isLoadingUser={userLoading}
+                onSendMessage={sendMessage}
+                onDeleteMessage={deleteMessage}
+                onUpdateMessage={updateMessage}
+                onToggleLike={toggleLike}
+                onBack={handleBack}
+                onPlayMedia={handlePlayMedia}
+                markAsRead={handleMarkAsRead}
+                onClearChat={clearChat}
+                partnerOnline={partnerOnline}
+              />
+            </div>
+          )}
         </div>
-
+        
         {messageVideo && (
           <VideoPlayer video={messageVideo} onClose={handleCloseVideo} />
         )}

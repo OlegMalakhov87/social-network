@@ -109,3 +109,33 @@ test('Аудиотрек показывает обложку и вызывает
   expect(onPlayMedia).toHaveBeenCalledTimes(1);
   expect(onPlayMedia).toHaveBeenCalledWith(entity);
 });
+
+test('Длинное описание можно развернуть и свернуть', () => {
+  const entity = {
+    id: 10,
+    type: 'news',
+    title: 'Тестовая новость',
+    text: 'Подробное описание новости. '.repeat(12),
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} />);
+
+  const expandButton = screen.getByRole('button', {
+    name: 'Читать полностью',
+  });
+
+  expect(expandButton.getAttribute('aria-expanded')).toBe('false');
+
+  fireEvent.click(expandButton);
+
+  const collapseButton = screen.getByRole('button', {
+    name: 'Свернуть',
+  });
+
+  expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+
+  fireEvent.click(collapseButton);
+
+  expect(screen.getByRole('button', { name: 'Читать полностью' })).toBeTruthy();
+});

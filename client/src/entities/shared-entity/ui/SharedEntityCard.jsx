@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { getStatsItems } from '..';
 import {
   BaseCard,
+  Button,
   EntityContent,
   EntityMeta,
   EntityStats,
@@ -10,6 +12,8 @@ import {
 } from '../../../shared/ui';
 
 import style from './SharedEntityCard.module.css';
+
+const DESCRIPTION_PREVIEW_LENGTH = 180;
 
 /**
  * Отображает карточку общей сущности в сообщении.
@@ -21,7 +25,13 @@ import style from './SharedEntityCard.module.css';
  */
 
 export const SharedEntityCard = ({ entity, onPlayMedia }) => {
+  const [expanded, setExpanded] = useState(false);
+
   if (!entity) return null;
+
+  const hasLongDescription =
+    typeof entity.text === 'string' &&
+    entity.text.length > DESCRIPTION_PREVIEW_LENGTH;
 
   const statsItems = getStatsItems(entity);
 
@@ -33,6 +43,7 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
 
   return (
     <BaseCard
+      className={style.sharedCard}
       header={
         <EntityMeta
           avatar={entity.author?.avatarUrl}
@@ -85,7 +96,31 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
             </div>
           )}
 
-          {entity.text && <Text linkify={true}>{entity.text}</Text>}
+          {entity.text && (
+            <div className={style.description}>
+              <Text
+                linkify
+                variant="body2"
+                className={
+                  hasLongDescription && !expanded ? style.clampedText : ''
+                }
+              >
+                {entity.text}
+              </Text>
+
+              {hasLongDescription && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((prev) => !prev)}
+                >
+                  {expanded ? 'Свернуть' : 'Читать полностью'}
+                </Button>
+              )}
+            </div>
+          )}
         </EntityContent>
       }
       footer={<EntityStats items={statsItems} />}

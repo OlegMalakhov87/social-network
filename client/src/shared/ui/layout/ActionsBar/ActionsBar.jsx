@@ -22,6 +22,7 @@ export const ActionsBar = ({ actions = [] }) => {
             onClick={action.onClick}
             disabled={action.disabled}
             leftIcon={action.icon}
+            ariaLabel={action.ariaLabel}
           >
             {action.label}
           </Button>
