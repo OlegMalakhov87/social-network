@@ -10,7 +10,10 @@ import {
   TextArea,
 } from '../../../shared/ui';
 import { classNames, formatDate } from '../../../shared/utils';
-import { SharedEntityCard } from '../../shared-entity';
+import {
+  SharedEntityCard,
+  getSharedEntityTypeLabel,
+} from '../../shared-entity';
 
 import style from './Message.module.css';
 
@@ -117,7 +120,9 @@ export const Message = ({
             </div>
           ) : sharedEntity ? (
             <>
-              <span className={style.sharedLabel}>↗ Переслано от</span>
+              <span className={style.sharedLabel}>
+                ↗ Переслано · {getSharedEntityTypeLabel(sharedEntity)}
+              </span>
 
               <SharedEntityCard
                 entity={sharedEntity}

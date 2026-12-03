@@ -8,6 +8,7 @@ export { normalizeSharedPost } from './lib/normalizeSharedPost'; // Привод
 export { normalizeSharedTrack } from './lib/normalizeSharedTrack'; // Приводит трек к карточке общей сущности.
 export { normalizeSharedVideo } from './lib/normalizeSharedVideo'; // Приводит видео к карточке общей сущности.
 
+export { getSharedEntityTypeLabel } from './model/getSharedEntityTypeLabel'; // Возвращает название типа пересланной сущности.
 export { getStatsItems } from './model/getStatsItems'; // Возвращает показатели статистики сущности.
 
 export { SharedEntityCard } from './ui/SharedEntityCard'; // Отображает карточку общей сущности.

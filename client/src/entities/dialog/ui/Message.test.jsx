@@ -58,7 +58,31 @@ describe('Message', () => {
 
     expect(bubble).toHaveClass(style.message, style.sharedMessage);
 
-    expect(screen.getByText('↗ Переслано от')).toBeInTheDocument();
+    expect(screen.getByText(`↗ Переслано · Новость`)).toBeInTheDocument();
     expect(screen.getByText('Тестовая новость')).toBeInTheDocument();
+  });
+
+  test.each([
+    ['post', 'Пост'],
+    ['news', 'Новость'],
+    ['comment', 'Комментарий'],
+    ['photo', 'Фото'],
+    ['video', 'Видео'],
+    ['track', 'Трек'],
+    ['message', 'Сообщение'],
+  ])('показывает тип %s как %s', (type, label) => {
+    render(
+      <Message
+        message={createMessage()}
+        isOwn={false}
+        sharedEntity={{
+          id: 10,
+          type,
+          stats: {},
+        }}
+      />
+    );
+
+    expect(screen.getByText(`↗ Переслано · ${label}`)).toBeInTheDocument();
   });
 });
