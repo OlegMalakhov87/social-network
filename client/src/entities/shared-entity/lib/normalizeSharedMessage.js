@@ -1,17 +1,21 @@
 /**
- * Приводит сообщение к карточке общей сущности.
+ * Подготавливает обычное сообщение к пересылке.
  *
- * @param {Object} message - Сообщение
- * @returns {Object} Карточка общей сущности
+ * Принимает сообщение после normalizeMessages().
+ * Сервер самостоятельно проверяет оригинал и формирует
+ * окончательные данные пересланной сущности.
+ *
+ * @param {Object} message - Нормализованное сообщение.
+ * @returns {Object} Данные для пересылки.
  */
 export const normalizeSharedMessage = (message) => ({
   id: message.id,
   type: 'message',
-  author: message.author || null,
-  title: message.title || null,
-  mediaUrl: message.mediaUrl || null,
-  text: message.content || null,
-  date: (message.updatedAt ?? message.createdAt) || null,
+  author: message.sender ?? null,
+  title: null,
+  mediaUrl: null,
+  text: message.content ?? null,
+  date: message.updateDate ?? message.createDate ?? null,
   stats: {
     likesCount: message.likesCount ?? 0,
   },
