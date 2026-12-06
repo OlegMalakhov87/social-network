@@ -1,4 +1,3 @@
-import { normalizeSharedMessage } from '../../shared-entity/lib/normalizeSharedMessage';
 import { normalizeMessages } from './normalizeMessage';
 
 describe('normalizeMessages', () => {
@@ -34,29 +33,5 @@ describe('normalizeMessages', () => {
     });
 
     expect(message.sharedEntity).toBeNull();
-  });
-
-  test.each([
-    ['post', 10],
-    ['news', 11],
-    ['comment', 12],
-    ['photo', 13],
-    ['video', 14],
-    ['track', 15],
-  ])('повторно пересылает оригинал типа %s', (type, originalId) => {
-    const message = {
-      id: 100,
-      content: 'Сохранённая копия публикации',
-      sharedEntity: {
-        type,
-        id: originalId,
-        title: 'Старые данные',
-      },
-    };
-
-    expect(normalizeSharedMessage(message)).toEqual({
-      type,
-      id: originalId,
-    });
   });
 });

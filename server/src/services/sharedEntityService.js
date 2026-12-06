@@ -340,13 +340,14 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     });
   }
 
-  // Пост и фотография хранятся в одной модели Post.
   const { post } = await postService.getPostById(entity.id, senderId);
+
+  // Получатель тоже должен иметь право читать оригинал.
+  await postService.getPostById(entity.id, receiverId);
 
   const isInvalidPhoto = entity.type === 'photo' && post.type !== 'image';
 
-  if (post.isPublic !== true || isInvalidPhoto) {
-    // Не подтверждает существование недоступной сущности.
+  if (isInvalidPhoto) {
     throw createError('Пост не найден', 404, 'POST_NOT_FOUND');
   }
 

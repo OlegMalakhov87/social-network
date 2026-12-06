@@ -1,5 +1,28 @@
-
 import { normalizeSharedMessage } from './normalizeSharedMessage';
+
+test.each([
+  ['post', 10],
+  ['news', 11],
+  ['comment', 12],
+  ['photo', 13],
+  ['video', 14],
+  ['track', 15],
+])('повторно пересылает оригинал типа %s', (type, originalId) => {
+  const message = {
+    id: 100,
+    content: 'Сохранённая копия публикации',
+    sharedEntity: {
+      type,
+      id: originalId,
+      title: 'Старые данные',
+    },
+  };
+
+  expect(normalizeSharedMessage(message)).toEqual({
+    type,
+    id: originalId,
+  });
+});
 
 test('сохраняет автора и дату нормализованного сообщения', () => {
   const message = {
