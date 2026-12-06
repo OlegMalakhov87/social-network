@@ -398,27 +398,30 @@ test('Пересылка комментария использует досто�
   }
 });
 
-test('Комментарий приватного поста нельзя переслать даже другу', async () => {
-  const sender = await createUser('private-author');
-  const receiver = await createUser('private-receiver');
+test('Комментарий приватного поста доступен для пересылки только пользователям с правами', async () => {
+  const author = await createUser('comment-author');
+  const friend = await createUser('comment-friend');
+  const outsider = await createUser('comment-outsider');
 
   let post;
   let comment;
   let friendship;
 
+  const sentMessageIds = [];
+
   try {
     post = await Post.create({
-      userId: sender.id,
+      userId: author.id,
       type: 'text',
       text: 'Приватный пост',
       isPublic: false,
     });
 
     comment = await Comment.create({
-      userId: sender.id,
+      userId: author.id,
       targetType: 'Post',
       targetId: post.id,
-      text: 'Приватный комментарий',
+      text: 'Комментарий приватного поста',
     });
 
     const content = JSON.stringify({
@@ -426,40 +429,77 @@ test('Комментарий приватного поста нельзя пер
       id: comment.id,
     });
 
-    // Получатель не имеет доступа к посту.
+    // Пока дружбы нет, получатель не имеет доступа.
     await assert.rejects(
-      () => messageService.sendMessage(sender.id, receiver.id, content),
-      (error) => error.statusCode === 404
+      () => messageService.sendMessage(author.id, friend.id, content),
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
 
-    // Теперь получатель друг автора и может читать пост,
-    // но пересылка комментария всё равно запрещена.
     friendship = await Friend.create({
-      userId: sender.id,
-      friendId: receiver.id,
+      userId: author.id,
+      friendId: friend.id,
       status: 'accepted',
     });
 
-    await assert.rejects(
-      () => messageService.sendMessage(sender.id, receiver.id, content),
-      (error) => error.statusCode === 404 && error.code === 'COMMENT_NOT_FOUND'
+    // Автор может переслать комментарий своему другу.
+    const result = await messageService.sendMessage(
+      author.id,
+      friend.id,
+      content
     );
 
-    const count = await Message.count({
+    sentMessageIds.push(result.message.id);
+
+    const shared = JSON.parse(result.message.content);
+
+    assert.equal(shared.type, 'comment');
+    assert.equal(shared.id, comment.id);
+    assert.equal(shared.text, comment.text);
+    assert.equal(shared.targetId, post.id);
+
+    // Друг тоже может переслать комментарий автору.
+    const reverseResult = await messageService.sendMessage(
+      friend.id,
+      author.id,
+      content
+    );
+
+    sentMessageIds.push(reverseResult.message.id);
+
+    // Друг не может отправить комментарий постороннему.
+    await assert.rejects(
+      () => messageService.sendMessage(friend.id, outsider.id, content),
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
+    );
+
+    // Посторонний не может отправить комментарий другу автора.
+    await assert.rejects(
+      () => messageService.sendMessage(outsider.id, friend.id, content),
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
+    );
+
+    const unauthorizedCount = await Message.count({
       where: {
-        senderId: sender.id,
-        receiverId: receiver.id,
+        senderId: outsider.id,
+        receiverId: friend.id,
       },
     });
 
-    assert.equal(count, 0);
+    assert.equal(unauthorizedCount, 0);
   } finally {
+    if (sentMessageIds.length > 0) {
+      await Message.destroy({
+        where: { id: sentMessageIds },
+      });
+    }
+
     if (friendship) await friendship.destroy();
     if (comment) await comment.destroy();
     if (post) await post.destroy();
 
-    await receiver.destroy();
-    await sender.destroy();
+    await outsider.destroy();
+    await friend.destroy();
+    await author.destroy();
   }
 });
 

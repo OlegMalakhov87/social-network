@@ -11,10 +11,7 @@ const {
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
-const {
-  assertEntityVisible,
-  VISIBLE_MODELS,
-} = require('../utils/assertEntityVisible');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -224,10 +221,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     }
 
     try {
-      // Отправитель должен иметь доступ к оригиналу.
+      // Проверяет доступ к оригиналу для обоих участников.
       await assertEntityVisible(model, dbType, media.id, senderId);
 
-      // Получатель также должен иметь доступ.
       await assertEntityVisible(model, dbType, media.id, receiverId);
     } catch (error) {
       if (error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND') {
@@ -299,20 +295,6 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
 
     await commentService.getCommentById(entity.id, receiverId);
 
-    // Комментарии приватных постов, видео и треков не пересылаются,
-    // даже если оба участника имеют доступ через дружбу.
-    if (comment.targetType !== 'News') {
-      const parentModel = VISIBLE_MODELS[comment.targetType];
-
-      const parent = await parentModel.findByPk(comment.targetId, {
-        attributes: ['id', 'isPublic'],
-      });
-
-      if (!parent || parent.isPublic !== true) {
-        throw createError('Комментарий не найден', 404, 'COMMENT_NOT_FOUND');
-      }
-    }
-
     const likesCount = await Like.count({
       where: {
         targetType: 'Comment',
@@ -360,9 +342,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     });
   }
 
+  // Проверяет доступ к посту для обоих участников.
   const { post } = await postService.getPostById(entity.id, senderId);
 
-  // Получатель тоже должен иметь право читать оригинал.
   await postService.getPostById(entity.id, receiverId);
 
   const isInvalidPhoto = entity.type === 'photo' && post.type !== 'image';
