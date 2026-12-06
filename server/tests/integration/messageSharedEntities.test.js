@@ -997,3 +997,74 @@ test('Пересланная видеоновость сохраняет тип 
     await author.destroy();
   }
 });
+
+const deniedShareCases = [
+  {
+    title: 'Друг автора не может переслать приватный пост постороннему',
+    senderRole: 'friend',
+    receiverRole: 'outsider',
+  },
+  {
+    title: 'Посторонний не может переслать приватный пост другу автора',
+    senderRole: 'outsider',
+    receiverRole: 'friend',
+  },
+];
+
+for (const { title, senderRole, receiverRole } of deniedShareCases) {
+  test(title, async () => {
+    const author = await createUser('post-author');
+    const friend = await createUser('post-friend');
+    const outsider = await createUser('post-outsider');
+
+    let friendship;
+    let post;
+
+    try {
+      friendship = await Friend.create({
+        userId: author.id,
+        friendId: friend.id,
+        status: 'accepted',
+      });
+
+      post = await Post.create({
+        userId: author.id,
+        text: 'Приватный пост',
+        type: 'text',
+        isPublic: false,
+      });
+
+      const users = { friend, outsider };
+      const sender = users[senderRole];
+      const receiver = users[receiverRole];
+
+      // Отправляем ссылку на оригинальный пост.
+      const content = JSON.stringify({
+        type: 'post',
+        id: post.id,
+      });
+
+      await assert.rejects(
+        () => messageService.sendMessage(sender.id, receiver.id, content),
+        (error) => error.statusCode === 404 && error.code === 'POST_NOT_FOUND'
+      );
+
+      // При отказе новое сообщение не должно сохраняться.
+      const count = await Message.count({
+        where: {
+          senderId: sender.id,
+          receiverId: receiver.id,
+        },
+      });
+
+      assert.equal(count, 0);
+    } finally {
+      if (post) await post.destroy();
+      if (friendship) await friendship.destroy();
+
+      await outsider.destroy();
+      await friend.destroy();
+      await author.destroy();
+    }
+  });
+}
