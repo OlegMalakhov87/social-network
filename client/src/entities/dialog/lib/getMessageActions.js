@@ -30,14 +30,22 @@ export const getMessageActions = ({
       ariaLabel: message.isLiked ? 'Убрать лайк' : 'Поставить лайк',
       onClick: () => toggleLike?.(message.id, message.isLiked),
     },
-    {
+  ];
+
+  /*
+   * Повторная пересылка обычных сообщений и публикаций
+   * поддерживается. Пересланные личные сообщения пока
+   * нельзя пересылать повторно.
+   */
+  if (sharedEntity?.type !== 'message') {
+    actions.push({
       key: 'share',
       icon: '↗️',
       label: '',
       ariaLabel: 'Поделиться',
       onClick: () => onShare?.(),
-    },
-  ];
+    });
+  }
 
   if (isOwn && !sharedEntity) {
     actions.push({
