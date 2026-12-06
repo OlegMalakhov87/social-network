@@ -640,7 +640,7 @@ test('Пересылка трека сохраняет данные для ау�
   }
 });
 
-test('Приватные видео и треки нельзя переслать даже владельцу', async () => {
+test('Владелец не может переслать приватные видео и треки постороннему', async () => {
   const sender = await createUser('private-media-owner');
   const receiver = await createUser('private-media-receiver');
 
@@ -1068,3 +1068,122 @@ for (const { title, senderRole, receiverRole } of deniedShareCases) {
     }
   });
 }
+
+test('Пересылка приватных медиа проверяет права обоих участников', async () => {
+  const author = await createUser('media-author');
+  const friendA = await createUser('media-friend-a');
+  const friendB = await createUser('media-friend-b');
+  const outsider = await createUser('media-outsider');
+
+  const friendships = [];
+  const sentMessageIds = [];
+
+  let video;
+  let track;
+
+  try {
+    for (const friend of [friendA, friendB]) {
+      const friendship = await Friend.create({
+        userId: author.id,
+        friendId: friend.id,
+        status: 'accepted',
+      });
+
+      friendships.push(friendship);
+    }
+
+    video = await Video.create({
+      uploadedBy: author.id,
+      title: 'Приватное видео',
+      duration: 45,
+      size: 4096,
+      videoUrl: '/uploads/private-video.mp4',
+      thumbnailUrl: '/uploads/private-thumbnail.jpg',
+      previewUrl: '/uploads/private-preview.mp4',
+      category: 'general',
+      isPublic: false,
+    });
+
+    track = await Music.create({
+      uploadedBy: author.id,
+      title: 'Приватный трек',
+      artist: 'Исполнитель',
+      duration: 120,
+      size: 4096,
+      audioUrl: '/uploads/private-track.mp3',
+      category: 'general',
+      isPublic: false,
+    });
+
+    const entities = [
+      { type: 'video', id: video.id },
+      { type: 'track', id: track.id },
+    ];
+
+    const allowed = [
+      [author, friendA],
+      [friendA, friendB],
+    ];
+
+    const denied = [
+      [friendA, outsider],
+      [outsider, friendA],
+    ];
+
+    for (const entity of entities) {
+      const content = JSON.stringify(entity);
+
+      // Оба участника имеют доступ.
+      for (const [sender, receiver] of allowed) {
+        const result = await messageService.sendMessage(
+          sender.id,
+          receiver.id,
+          content
+        );
+
+        sentMessageIds.push(result.message.id);
+
+        const shared = JSON.parse(result.message.content);
+
+        assert.equal(shared.type, entity.type);
+        assert.equal(shared.id, entity.id);
+      }
+
+      // У одного участника нет доступа.
+      for (const [sender, receiver] of denied) {
+        await assert.rejects(
+          () => messageService.sendMessage(sender.id, receiver.id, content),
+          (error) =>
+            error.statusCode === 404 && error.code === 'SHARED_MEDIA_NOT_FOUND'
+        );
+
+        const count = await Message.count({
+          where: {
+            senderId: sender.id,
+            receiverId: receiver.id,
+          },
+        });
+
+        assert.equal(count, 0);
+      }
+    }
+  } finally {
+    if (sentMessageIds.length > 0) {
+      await Message.destroy({
+        where: { id: sentMessageIds },
+      });
+    }
+
+    if (track) await track.destroy();
+    if (video) await video.destroy();
+
+    for (const friendship of friendships) {
+      await friendship.destroy();
+    }
+
+    await outsider.destroy();
+    await friendB.destroy();
+    await friendA.destroy();
+    await author.destroy();
+  }
+});

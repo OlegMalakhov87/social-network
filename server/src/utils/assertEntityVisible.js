@@ -58,8 +58,7 @@ const assertEntityVisible = async (model, dbType, entityId, currentUserId) => {
     throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
   }
 
-  // Для новости достаточно существования записи:
-  // её API не использует разграничение доступа по isPublic.
+  // Для новости достаточно существования записи.
   if (dbType === 'News') {
     return entity;
   }

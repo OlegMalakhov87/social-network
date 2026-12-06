@@ -11,7 +11,10 @@ const {
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
-const { VISIBLE_MODELS } = require('../utils/assertEntityVisible');
+const {
+  assertEntityVisible,
+  VISIBLE_MODELS,
+} = require('../utils/assertEntityVisible');
 const { createError } = require('../utils/createError');
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -212,13 +215,30 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       ],
     });
 
-    // Даже владелец не может переслать приватный файл.
-    if (!media || media.isPublic !== true) {
+    if (!media) {
       throw createError(
         'Медиа недоступно для пересылки',
         404,
         'SHARED_MEDIA_NOT_FOUND'
       );
+    }
+
+    try {
+      // Отправитель должен иметь доступ к оригиналу.
+      await assertEntityVisible(model, dbType, media.id, senderId);
+
+      // Получатель также должен иметь доступ.
+      await assertEntityVisible(model, dbType, media.id, receiverId);
+    } catch (error) {
+      if (error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND') {
+        throw createError(
+          'Медиа недоступно для пересылки',
+          404,
+          'SHARED_MEDIA_NOT_FOUND'
+        );
+      }
+
+      throw error;
     }
 
     const [likesCount, commentsCount] = await Promise.all([
