@@ -17,3 +17,9 @@ test.each([
 ])('не создаёт адрес для неподдерживаемой сущности', (entity) => {
   expect(getOriginalEntityPath(entity)).toBeNull();
 });
+
+test('возвращает адрес оригинального комментария', () => {
+  expect(getOriginalEntityPath({ type: 'comment', id: 42 })).toBe(
+    '/original/comment/42'
+  );
+});

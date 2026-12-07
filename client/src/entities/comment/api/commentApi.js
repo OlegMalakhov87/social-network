@@ -35,10 +35,14 @@ export const fetchCommentsApi = async ({
  * Возвращает комментарий по идентификатору.
  *
  * @param {number} commentId - Идентификатор комментария
+ * @param {Object} [options={}] - Параметры запроса
+ * @param {AbortSignal} [options.signal] - Сигнал отмены
  * @returns {Promise<Object>} Комментарий
  */
-export const fetchCommentById = async (commentId) => {
-  const response = await api.get(`/comments/${commentId}/shared`);
+export const fetchCommentById = async (commentId, { signal } = {}) => {
+  const response = await api.get(`/comments/${commentId}/shared`, {
+    signal,
+  });
   return CommentSchema.parse(response.data?.comment);
 };
 

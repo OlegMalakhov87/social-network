@@ -1,11 +1,12 @@
-
 import { useParams } from 'react-router-dom';
 
+import { fetchCommentById } from '../../../entities/comment';
 import { fetchNewsById } from '../../../entities/news';
 import { fetchPostById } from '../../../entities/post';
 import {
   getOriginalEntityPath,
   getSharedEntityTypeLabel,
+  normalizeSharedComment,
   normalizeSharedNews,
   normalizeSharedPost,
   SharedEntityCard,
@@ -17,6 +18,8 @@ import {
   PageLayout,
   SectionCard,
 } from '../../../shared/ui';
+
+const UNAVAILABLE_ORIGINAL = { unavailable: true };
 
 /**
  * Загружает и показывает оригинальную сущность.
@@ -36,29 +39,41 @@ const OriginalEntityContent = ({ type, id }) => {
     execute,
   } = useAbortableRequest({
     fetcher: async (signal) => {
-      if (type === 'news') {
-        const news = await fetchNewsById(id, { signal });
-        return normalizeSharedNews(news);
+      try {
+        if (type === 'news') {
+          const news = await fetchNewsById(id, { signal });
+          return normalizeSharedNews(news);
+        }
+
+        if (type === 'comment') {
+          const comment = await fetchCommentById(id, { signal });
+          return normalizeSharedComment(comment);
+        }
+
+        const post = await fetchPostById(id, { signal });
+
+        if (type === 'photo' && post.type !== 'image') {
+          return UNAVAILABLE_ORIGINAL;
+        }
+
+        const normalized = normalizeSharedPost(post);
+
+        return type === 'photo' ? { ...normalized, type: 'photo' } : normalized;
+      } catch (error) {
+        if (error.response?.status === 404) {
+          return UNAVAILABLE_ORIGINAL;
+        }
+
+        throw error;
       }
-
-      const post = await fetchPostById(id, { signal });
-
-      // Фото и пост используют одну таблицу, но отличаются типом.
-      if (type === 'photo' && post.type !== 'image') {
-        throw new Error('Фотография не найдена');
-      }
-
-      const normalized = normalizeSharedPost(post);
-
-      return type === 'photo'
-        ? { ...normalized, type: 'photo' }
-        : normalized;
     },
     deps: [type, id],
     options: {
       autoFetch: isValid,
     },
   });
+
+  const isUnavailable = entity?.unavailable === true;
 
   return (
     <PageLayout
@@ -79,12 +94,12 @@ const OriginalEntityContent = ({ type, id }) => {
           <ContentState
             loading={isLoading || (!entity && !error)}
             error={error}
-            isEmpty={!entity}
+            isEmpty={!entity || isUnavailable}
             emptyTitle="Оригинал недоступен"
             emptyDescription="Материал удалён или у вас нет доступа."
             onRetry={execute}
           >
-            <SharedEntityCard entity={entity} />
+            {!isUnavailable && <SharedEntityCard entity={entity} />}
           </ContentState>
         )}
       </SectionCard>
@@ -101,10 +116,6 @@ export const OriginalEntityPage = () => {
   const { type, id } = useParams();
 
   return (
-    <OriginalEntityContent
-      key={`${type}:${id}`}
-      type={type}
-      id={Number(id)}
-    />
+    <OriginalEntityContent key={`${type}:${id}`} type={type} id={Number(id)} />
   );
 };

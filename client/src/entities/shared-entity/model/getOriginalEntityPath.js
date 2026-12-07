@@ -1,7 +1,7 @@
 /**
  * Возвращает адрес страницы оригинальной сущности.
  *
- * Пока поддерживает посты, фотографии и новости.
+ * Пока поддерживает посты, фотографии, новости и комментарии.
  *
  * @param {Object|null} entity - Пересланная сущность.
  * @returns {string|null} Адрес или null.
@@ -17,6 +17,7 @@ export const getOriginalEntityPath = (entity) => {
     case 'post':
     case 'photo':
     case 'news':
+    case 'comment':
       return `/original/${entity.type}/${id}`;
 
     default:
