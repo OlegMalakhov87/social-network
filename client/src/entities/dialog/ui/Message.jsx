@@ -24,6 +24,7 @@ import style from './Message.module.css';
  * @param {Object} props.message - Сообщение.
  * @param {boolean} props.isOwn - Признак своего сообщения.
  * @param {Function} props.onShareEntity - Обработчик отправки сообщения.
+ * @param {Function} [props.onOpenOriginal] - Переход к оригиналу по адресу.
  * @param {Object} props.sharedEntity - Общая сущность.
  * @param {Function} props.onPlayMedia - Обработчик воспроизведения.
  * @param {Function} props.toggleLike - Обработчик лайка.
@@ -35,6 +36,7 @@ export const Message = ({
   message,
   isOwn,
   onShareEntity,
+  onOpenOriginal,
   sharedEntity,
   onPlayMedia,
   toggleLike,
@@ -127,6 +129,7 @@ export const Message = ({
               <SharedEntityCard
                 entity={sharedEntity}
                 onPlayMedia={onPlayMedia}
+                onOpenOriginal={onOpenOriginal}
               />
             </>
           ) : (

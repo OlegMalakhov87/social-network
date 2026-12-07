@@ -298,6 +298,7 @@ export const ChatGrid = ({
               message={msg}
               isOwn={msg.senderId === currentUserId}
               sharedEntity={msg.sharedEntity}
+              onOpenOriginal={navigate}
               onPlayMedia={onPlayMedia}
               onShareEntity={shareEntity}
               toggleLike={onToggleLike}

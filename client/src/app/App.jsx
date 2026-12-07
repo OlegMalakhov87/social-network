@@ -10,6 +10,7 @@ import { DialogsPage } from '../pages/dialogs';
 import { FriendsPage } from '../pages/friends';
 import { MusicPage } from '../pages/music';
 import { NewsPage } from '../pages/news';
+import { OriginalEntityPage } from '../pages/original';
 import { ProfilePage } from '../pages/profile';
 import { SettingsPage } from '../pages/settings';
 import { VideosPage } from '../pages/videos';
@@ -103,6 +104,7 @@ const AppRoutes = ({ searchQuery, setSearchQuery }) => {
           />
           <Route path="/friends/:friendId" element={<ProfilePage />} />
           <Route path="/news" element={<NewsPage />} />
+          <Route path="/original/:type/:id" element={<OriginalEntityPage />} />
           <Route path="/music" element={<MusicPage />} />
           <Route path="/videos" element={<VideosPage />} />
           <Route path="/settings" element={<SettingsPage />} />

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CommentsListSchema } from '../../comment';
+import { CommentSchema } from '../../comment';
 import { LikeSchema } from '../../like';
 import { UserSchema } from '../../user';
 
@@ -31,9 +31,10 @@ export const NewsSchema = z.object({
   }).optional(),
 
   likes: z.array(LikeSchema.pick({ id: true, userId: true })).optional(),
-  comments: CommentsListSchema.optional(),
   likesCount: z.number().optional(),
   isLiked: z.boolean().optional(),
+
+  comments: z.array(CommentSchema.pick({ id: true, userId: true })).optional(),
   commentsCount: z.number().optional(),
 });
 

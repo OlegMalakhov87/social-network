@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getStatsItems } from '..';
+import { getOriginalEntityPath, getStatsItems } from '..';
 import {
   BaseCard,
   Button,
@@ -21,13 +21,16 @@ const DESCRIPTION_PREVIEW_LENGTH = 180;
  * @param {Object} props - Свойства компонента.
  * @param {Object} props.entity - Общая сущность.
  * @param {Function} props.onPlayMedia - Обработчик воспроизведения.
+ * @param {Function} [props.onOpenOriginal] - Переход к оригиналу по адресу.
  * @returns {JSX.Element|null} Разметка карточки.
  */
 
-export const SharedEntityCard = ({ entity, onPlayMedia }) => {
+export const SharedEntityCard = ({ entity, onPlayMedia, onOpenOriginal }) => {
   const [expanded, setExpanded] = useState(false);
 
   if (!entity) return null;
+
+  const originalPath = getOriginalEntityPath(entity);
 
   const hasLongDescription =
     typeof entity.text === 'string' &&
@@ -124,20 +127,35 @@ export const SharedEntityCard = ({ entity, onPlayMedia }) => {
         </EntityContent>
       }
       footer={
-        statsItems.length > 0 ? (
-          <div
-            className={style.publicationStats}
-            role="group"
-            aria-label="Статистика оригинала"
-          >
-            <span className={style.publicationStatsLabel}>Оригинал</span>
+        (statsItems.length > 0 || (originalPath && onOpenOriginal)) && (
+          <div className={style.sharedFooter}>
+            {statsItems.length > 0 && (
+              <div
+                className={style.publicationStats}
+                role="group"
+                aria-label="Статистика оригинала"
+              >
+                <span className={style.publicationStatsLabel}>Оригинал</span>
 
-            <EntityStats
-              items={statsItems}
-              className={style.publicationStatsValues}
-            />
+                <EntityStats
+                  items={statsItems}
+                  className={style.publicationStatsValues}
+                />
+              </div>
+            )}
+
+            {originalPath && onOpenOriginal && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenOriginal(originalPath)}
+              >
+                Открыть оригинал
+              </Button>
+            )}
           </div>
-        ) : null
+        )
       }
     />
   );

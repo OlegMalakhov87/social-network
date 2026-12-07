@@ -162,3 +162,43 @@ test('Статистика пересланной сущности имеет п
 
   expect(screen.getByText('Оригинал')).toBeInTheDocument();
 });
+
+test('Открывает оригинальную новость по нажатию', () => {
+  const onOpenOriginal = jest.fn();
+
+  const entity = {
+    id: 329,
+    type: 'news',
+    title: 'Тестовая новость',
+    stats: {},
+  };
+
+  render(<SharedEntityCard entity={entity} onOpenOriginal={onOpenOriginal} />);
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Открыть оригинал',
+    })
+  );
+
+  expect(onOpenOriginal).toHaveBeenCalledWith('/original/news/329');
+});
+
+test('Не предлагает переход для неподдерживаемой сущности', () => {
+  render(
+    <SharedEntityCard
+      entity={{
+        id: 42,
+        type: 'track',
+        stats: {},
+      }}
+      onOpenOriginal={jest.fn()}
+    />
+  );
+
+  expect(
+    screen.queryByRole('button', {
+      name: 'Открыть оригинал',
+    })
+  ).not.toBeInTheDocument();
+});

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CommentsListSchema } from '../../../entities/comment';
+import { CommentSchema } from '../../../entities/comment';
 import { LikeSchema } from '../../../entities/like';
 import { UserSchema } from '../../../entities/user';
 
@@ -31,7 +31,7 @@ export const PostSchema = z.object({
   likesCount: z.number().optional(),
   isLiked: z.boolean().optional(),
 
-  comments: CommentsListSchema.optional(),
+  comments: z.array(CommentSchema.pick({ id: true, userId: true })).optional(),
   commentsCount: z.number().optional(),
 });
 

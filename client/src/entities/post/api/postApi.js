@@ -36,11 +36,16 @@ export const fetchPostsApi = async ({
 /**
  * Возвращает пост по идентификатору.
  *
- * @param {number} postId - Идентификатор поста
- * @returns {Promise<Object>} Пост
+ * @param {number} postId - Идентификатор поста.
+ * @param {Object} [options={}] - Параметры запроса.
+ * @param {AbortSignal} [options.signal] - Сигнал отмены.
+ * @returns {Promise<Object>} Пост.
  */
-export const fetchPostById = async (postId) => {
-  const response = await api.get(`/posts/${postId}/shared`);
+export const fetchPostById = async (postId, { signal } = {}) => {
+  const response = await api.get(`/posts/${postId}/shared`, {
+    signal,
+  });
+
   return PostSchema.parse(response.data?.post);
 };
 

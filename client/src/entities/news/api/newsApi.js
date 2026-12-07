@@ -41,10 +41,15 @@ export const fetchNewsApi = async ({
  * Возвращает новость по идентификатору.
  *
  * @param {number} newsId - Идентификатор новости
+ * @param {Object} [options={}] - Параметры запроса
+ * @param {AbortSignal} [options.signal] - Сигнал отмены
  * @returns {Promise<Object>} Новость
  */
-export const fetchNewsById = async (newsId) => {
-  const response = await api.get(`/news/${newsId}/shared`);
+export const fetchNewsById = async (newsId, { signal } = {}) => {
+  const response = await api.get(`/news/${newsId}/shared`, {
+    signal,
+  });
+
   return NewsSchema.parse(response.data?.news);
 };
 
