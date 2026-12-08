@@ -19,7 +19,7 @@ export const normalizeSharedTrack = (track) => ({
   date: track.updatedAt ?? track.createdAt ?? null,
   stats: {
     likesCount: track.likesCount ?? 0,
-    isLiked: track.isLiked,
+    isLiked: track.isLiked ?? false,
     commentsCount: track.commentsCount ?? 0,
     playsCount: track.playsCount ?? 0,
   },

@@ -185,8 +185,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       mediaUrl: null,
       date: sourceMessage.updatedAt ?? sourceMessage.createdAt,
       stats: {
-        likesCount: Number(sourceMessage.likesCount) ?? 0,
-        isLiked: sourceMessage.isLiked,
+        likesCount: Number(sourceMessage.likesCount) || 0,
       },
     });
   }
@@ -212,10 +211,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       duration: video.duration ?? null,
       date: video.updatedAt ?? video.createdAt,
       stats: {
-        likesCount: Number(video.likesCount) ?? 0,
-        commentsCount: Number(video.commentsCount) ?? 0,
-        isLiked: video.isLiked,
-        viewsCount: Number(video.viewsCount) ?? 0,
+        likesCount: Number(video.likesCount) || 0,
+        commentsCount: Number(video.commentsCount) || 0,
+        viewsCount: Number(video.viewsCount) || 0,
       },
     });
   }
@@ -241,10 +239,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       duration: track.duration,
       date: track.updatedAt ?? track.createdAt,
       stats: {
-        likesCount: Number(track.likesCount) ?? 0,
-        commentsCount: Number(track.commentsCount) ?? 0,
-        isLiked: track.isLiked,
-        playsCount: Number(track.playsCount) ?? 0,
+        likesCount: Number(track.likesCount) || 0,
+        commentsCount: Number(track.commentsCount) || 0,
+        playsCount: Number(track.playsCount) || 0,
       },
     });
   }
@@ -270,8 +267,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       targetId: comment.targetId,
       date: comment.updatedAt ?? comment.createdAt,
       stats: {
-        likesCount: Number(comment.likesCount) ?? 0,
-        isLiked: comment.isLiked,
+        likesCount: Number(comment.likesCount) || 0,
       },
     });
   }
@@ -292,10 +288,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       mediaUrl: news.newsUrl ?? null,
       date: news.updatedAt ?? news.createdAt,
       stats: {
-        likesCount: Number(news.likesCount) ?? 0,
-        viewsCount: Number(news.viewsCount) ?? 0,
-        commentsCount: Number(news.commentsCount) ?? 0,
-        isLiked: news.isLiked,
+        likesCount: Number(news.likesCount) || 0,
+        viewsCount: Number(news.viewsCount) || 0,
+        commentsCount: Number(news.commentsCount) || 0,
       },
     });
   }
@@ -322,9 +317,8 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     mediaUrl: post.postUrl ?? null,
     date: post.updatedAt ?? post.createdAt,
     stats: {
-      likesCount: Number(post.likesCount) ?? 0,
-      commentsCount: Number(post.commentsCount) ?? 0,
-      isLiked: post.isLiked,
+      likesCount: Number(post.likesCount) || 0,
+      commentsCount: Number(post.commentsCount) || 0,
     },
   };
 

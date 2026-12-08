@@ -11,7 +11,10 @@ export const getVideoStats = (video) => {
 
   const stats = [
     { icon: '📁', value: video.size ? formatSize(video.size) : null },
-    { icon: '👁️', value: formatViews(video.viewsCount ?? 0) },
+    {
+      icon: '👁️',
+      value: video.viewsCount ? formatViews(video.viewsCount ?? 0) : null,
+    },
     { icon: '📅', value: formatDate(video.createdAt) },
     { icon: '💬', value: video.commentsCount ?? 0 },
     { icon: video.isLiked ? '❤️' : '🤍', value: video.likesCount ?? 0 },

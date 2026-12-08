@@ -7,7 +7,10 @@ import { formatViews } from '../../../shared/utils';
  * @returns {Array<{ icon: string, value: string }>} Показатель лайков
  */
 const LIKES_STATS = (entity) => [
-  { icon: '❤️', value: formatViews(entity.stats?.likesCount ?? 0) },
+  {
+    icon: entity.stats?.isLiked ? '❤️' : '🤍',
+    value: formatViews(entity.stats?.likesCount ?? 0),
+  },
 ];
 
 /**

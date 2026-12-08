@@ -13,7 +13,7 @@ export const normalizeSharedPhoto = (photo) => ({
   date: (photo.updatedAt ?? photo.createdAt) || null,
   stats: {
     likesCount: photo.likesCount ?? 0,
+    isLiked: photo.isLiked ?? false,
     commentsCount: photo.commentsCount ?? 0,
-    isLiked: photo.isLiked,
   },
 });

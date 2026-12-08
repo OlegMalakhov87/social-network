@@ -205,7 +205,6 @@ export const DialogsPage = () => {
         description: entity.text ?? null,
         createdAt: entity.date,
         likesCount: entity.stats?.likesCount ?? 0,
-        isLiked: entity.stats?.isLiked ?? false,
         viewsCount: entity.stats?.viewsCount ?? 0,
         commentsCount: entity.stats?.commentsCount ?? 0,
       });
@@ -265,7 +264,7 @@ export const DialogsPage = () => {
             </div>
           )}
         </div>
-        
+
         {messageVideo && (
           <VideoPlayer video={messageVideo} onClose={handleCloseVideo} />
         )}

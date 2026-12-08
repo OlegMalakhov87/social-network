@@ -121,8 +121,8 @@ const videoService = {
         isInLibrary: !!libraryEntry,
         libraryId: libraryEntry?.id,
         viewsCount: videoData?.viewsCount,
-        commentsCount: Number(videoData.commentsCount) ?? 0,
-        likesCount: Number(videoData.likesCount) ?? 0,
+        commentsCount: Number(videoData.commentsCount) || 0,
+        likesCount: Number(videoData.likesCount) || 0,
         isLiked: likedIds.has(video.id),
         libraryItems: undefined,
       };
@@ -176,8 +176,8 @@ const videoService = {
     return {
       video: {
         ...data,
-        likesCount: Number(data.likesCount) ?? 0,
-        commentsCount: Number(data.commentsCount) ?? 0,
+        likesCount: Number(data.likesCount) || 0,
+        commentsCount: Number(data.commentsCount) || 0,
         isLiked: likedIds.has(videoId),
       },
     };

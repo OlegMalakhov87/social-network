@@ -114,9 +114,9 @@ const postService = {
         const data = post.toJSON();
         return {
           ...data,
-          likesCount: Number(data.likesCount) ?? 0,
+          likesCount: Number(data.likesCount) || 0,
           isLiked: likedIds.has(post.id),
-          commentsCount: Number(data.commentsCount) ?? 0,
+          commentsCount: Number(data.commentsCount) || 0,
         };
       }),
       pagination: {
@@ -161,8 +161,8 @@ const postService = {
     return {
       post: {
         ...data,
-        likesCount: Number(data.likesCount) ?? 0,
-        commentsCount: Number(data.commentsCount) ?? 0,
+        likesCount: Number(data.likesCount) || 0,
+        commentsCount: Number(data.commentsCount) || 0,
         isLiked: likedIds.has(postId),
       },
     };

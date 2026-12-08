@@ -19,7 +19,7 @@ export const normalizeSharedVideo = (video) => ({
   date: video.updatedAt ?? video.createdAt ?? null,
   stats: {
     likesCount: video.likesCount ?? 0,
-    isLiked: video.isLiked,
+    isLiked: video.isLiked ?? false,
     viewsCount: video.viewsCount ?? 0,
     commentsCount: video.commentsCount ?? 0,
   },

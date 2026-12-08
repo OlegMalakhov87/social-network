@@ -37,6 +37,7 @@ test('сохраняет автора и дату нормализованног
     createDate: '2026-12-03T10:00:00.000Z',
     updateDate: '2026-12-03T10:05:00.000Z',
     likesCount: 2,
+    isLiked: false,
   };
 
   const result = normalizeSharedMessage(message);
@@ -51,6 +52,7 @@ test('сохраняет автора и дату нормализованног
     date: message.updateDate,
     stats: {
       likesCount: 2,
+      isLiked: false,
     },
   });
 });

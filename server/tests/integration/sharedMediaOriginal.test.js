@@ -1,4 +1,3 @@
-
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -10,13 +9,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 
-const {
-  sequelize,
-  User,
-  Friend,
-  Video,
-  Music,
-} = require('../../db/models');
+const { sequelize, User, Friend, Video, Music } = require('../../db/models');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -42,9 +35,7 @@ before(async () => {
 after(async () => {
   if (server) {
     await new Promise((resolve, reject) => {
-      server.close((error) =>
-        error ? reject(error) : resolve()
-      );
+      server.close((error) => (error ? reject(error) : resolve()));
     });
   }
 
@@ -63,14 +54,11 @@ const createUser = async (name) => {
 };
 
 const signToken = async (user) => {
-  const { sessionId } =
-    await refreshSessionService.create(user.id);
+  const { sessionId } = await refreshSessionService.create(user.id);
 
-  return jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  return jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
+    expiresIn: '15m',
+  });
 };
 
 test('Оригинальные видео и треки доступны только пользователям с правами', async () => {
@@ -124,8 +112,7 @@ test('Оригинальные видео и треки доступны тол�
     ];
 
     for (const entity of entities) {
-      const url =
-        `${baseUrl}/api/${entity.path}/${entity.record.id}/shared`;
+      const url = `${baseUrl}/api/${entity.path}/${entity.record.id}/shared`;
 
       for (const role of ['owner', 'friend', 'outsider']) {
         const response = await fetch(url, {
@@ -134,22 +121,20 @@ test('Оригинальные видео и треки доступны тол�
           },
         });
 
-        const expectedStatus =
-          role === 'outsider' ? 404 : 200;
+        const expectedStatus = role === 'outsider' ? 404 : 200;
 
-        assert.equal(
-          response.status,
-          expectedStatus,
-          `${entity.key}: ${role}`
-        );
+        assert.equal(response.status, expectedStatus, `${entity.key}: ${role}`);
 
         const body = await response.json();
 
         if (expectedStatus === 200) {
-          assert.equal(
-            body[entity.key].id,
-            entity.record.id
-          );
+          const result = body[entity.key];
+
+          assert.equal(result.id, entity.record.id);
+
+          assert.equal(typeof result.likesCount, 'number');
+          assert.equal(typeof result.commentsCount, 'number');
+          assert.equal(typeof result.isLiked, 'boolean');
         } else {
           assert.equal(body.code, 'ENTITY_NOT_FOUND');
         }
@@ -178,11 +163,11 @@ test('Оригинальные видео и треки доступны тол�
       assert.equal(deletedResponse.status, 404);
     }
   } finally {
-    if (track && !track.isSoftDeleted) {
+    if (track) {
       await Music.destroy({ where: { id: track.id } });
     }
 
-    if (video && !video.isSoftDeleted) {
+    if (video) {
       await Video.destroy({ where: { id: video.id } });
     }
 

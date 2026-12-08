@@ -28,7 +28,7 @@ export const normalizeSharedMessage = (message) => {
     date: message.updateDate ?? message.createDate ?? null,
     stats: {
       likesCount: message.likesCount ?? 0,
-      isLiked: message.isLiked,
+      isLiked: message.isLiked ?? false,
     },
   };
 };

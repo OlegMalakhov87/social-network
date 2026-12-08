@@ -128,8 +128,8 @@ const musicService = {
         isInLibrary: !!libraryEntry,
         libraryId: libraryEntry?.id,
         playsCount: trackData?.playsCount,
-        commentsCount: Number(trackData.commentsCount) ?? 0,
-        likesCount: Number(trackData.likesCount) ?? 0,
+        commentsCount: Number(trackData.commentsCount) || 0,
+        likesCount: Number(trackData.likesCount) || 0,
         isLiked: likedIds.has(track.id),
         libraryItems: undefined,
       };
@@ -183,8 +183,8 @@ const musicService = {
     return {
       track: {
         ...data,
-        likesCount: Number(data.likesCount) ?? 0,
-        commentsCount: Number(data.commentsCount) ?? 0,
+        likesCount: Number(data.likesCount) || 0,
+        commentsCount: Number(data.commentsCount) || 0,
         isLiked: likedIds.has(trackId),
       },
     };

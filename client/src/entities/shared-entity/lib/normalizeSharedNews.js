@@ -17,8 +17,8 @@ export const normalizeSharedNews = (news) => ({
   date: (news.updatedAt ?? news.createdAt) || null,
   stats: {
     likesCount: news.likesCount ?? 0,
+    isLiked: news.isLiked ?? false,
     viewsCount: news.viewsCount ?? 0,
     commentsCount: news.commentsCount ?? 0,
-    isLiked: news.isLiked,
   },
 });

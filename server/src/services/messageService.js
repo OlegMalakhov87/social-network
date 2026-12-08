@@ -245,7 +245,7 @@ const messageService = {
     }
 
     const data = message.toJSON();
-    
+
     const likedIds = await fetchLikedIds(currentUserId, 'Message', [messageId]);
 
     return {

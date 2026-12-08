@@ -119,9 +119,9 @@ const newsService = {
         const data = item.toJSON();
         return {
           ...data,
-          likesCount: Number(data.likesCount) ?? 0,
+          likesCount: Number(data.likesCount) || 0,
           isLiked: likedIds.has(item.id),
-          commentsCount: Number(data.commentsCount) ?? 0,
+          commentsCount: Number(data.commentsCount) || 0,
         };
       }),
       pagination: {
@@ -171,8 +171,8 @@ const newsService = {
     return {
       news: {
         ...data,
-        likesCount: Number(data.likesCount) ?? 0,
-        commentsCount: Number(data.commentsCount) ?? 0,
+        likesCount: Number(data.likesCount) || 0,
+        commentsCount: Number(data.commentsCount) || 0,
         isLiked: likedIds.has(newsId),
       },
     };

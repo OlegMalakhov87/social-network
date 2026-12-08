@@ -14,6 +14,6 @@ export const normalizeSharedComment = (comment) => ({
   date: (comment.updatedAt ?? comment.createdAt) || null,
   stats: {
     likesCount: comment.likesCount ?? 0,
-    isLiked: comment.isLiked,
+    isLiked: comment.isLiked ?? false,
   },
 });
