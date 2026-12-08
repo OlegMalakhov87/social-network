@@ -214,9 +214,11 @@ const messageService = {
    */
   async getMessageById(messageId, currentUserId) {
     const message = await Message.findByPk(messageId, {
+      attributes: {
+        include: [[likeCountLiteral('Message'), 'likesCount']],
+      },
       include: [
         { model: User, as: 'sender', attributes: ['id', 'name', 'avatarUrl'] },
-        { model: Like, as: 'likes', attributes: ['id', 'userId'] },
       ],
     });
 
@@ -242,11 +244,15 @@ const messageService = {
       throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
     }
 
+    const data = message.toJSON();
+    
+    const likedIds = await fetchLikedIds(currentUserId, 'Message', [messageId]);
+
     return {
       message: {
-        ...message.toJSON(),
-        likesCount: message.likes?.length,
-        isLiked: message.likes?.some((like) => like.userId === currentUserId),
+        ...data,
+        likesCount: Number(data.likesCount) || 0,
+        isLiked: likedIds.has(messageId),
       },
     };
   },

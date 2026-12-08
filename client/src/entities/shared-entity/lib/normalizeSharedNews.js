@@ -19,5 +19,6 @@ export const normalizeSharedNews = (news) => ({
     likesCount: news.likesCount ?? 0,
     viewsCount: news.viewsCount ?? 0,
     commentsCount: news.commentsCount ?? 0,
+    isLiked: news.isLiked,
   },
 });

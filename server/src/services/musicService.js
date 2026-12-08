@@ -17,6 +17,7 @@ const { fetchLikedIds } = require('../utils/fetchLikedIds');
 const {
   deleteEntityWithRelations,
 } = require('../utils/deleteEntityWithRelations');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 
 /**
  * Ограничивает сортировку известными полями и закрывает подстановку SQL.
@@ -127,8 +128,8 @@ const musicService = {
         isInLibrary: !!libraryEntry,
         libraryId: libraryEntry?.id,
         playsCount: trackData?.playsCount,
-        commentsCount: Number(trackData.commentsCount) || 0,
-        likesCount: Number(trackData.likesCount) || 0,
+        commentsCount: Number(trackData.commentsCount) ?? 0,
+        likesCount: Number(trackData.likesCount) ?? 0,
         isLiked: likedIds.has(track.id),
         libraryItems: undefined,
       };
@@ -141,6 +142,50 @@ const musicService = {
         totalPages: Math.ceil(count / limit),
         currentPage: page,
         hasMore: page * limit < count,
+      },
+    };
+  },
+
+  /**
+   * Возвращает трек по ID с проверкой доступа.
+   *
+   * @param {number} trackId - Идентификатор трека.
+   * @param {number} currentUserId - Текущий пользователь.
+   * @returns {Promise<Object>} Объект { track }.
+   */
+  async getMusicById(trackId, currentUserId) {
+    await assertEntityVisible(Music, 'Music', trackId, currentUserId);
+
+    const track = await Music.findByPk(trackId, {
+      attributes: {
+        include: [
+          [likeCountLiteral('Music'), 'likesCount'],
+          [commentsCountLiteral('Music'), 'commentsCount'],
+        ],
+      },
+      include: [
+        {
+          model: User,
+          as: 'uploader',
+          attributes: ['id', 'name', 'avatarUrl'],
+        },
+      ],
+    });
+
+    if (!track) {
+      throw createError('Трек не найден', 404, 'TRACK_NOT_FOUND');
+    }
+
+    const likedIds = await fetchLikedIds(currentUserId, 'Music', [trackId]);
+
+    const data = track.toJSON();
+
+    return {
+      track: {
+        ...data,
+        likesCount: Number(data.likesCount) ?? 0,
+        commentsCount: Number(data.commentsCount) ?? 0,
+        isLiked: likedIds.has(trackId),
       },
     };
   },

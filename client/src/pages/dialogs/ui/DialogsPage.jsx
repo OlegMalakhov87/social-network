@@ -173,11 +173,11 @@ export const DialogsPage = () => {
       if (entity.type === 'track') {
         const track = {
           id: entity.id,
-          title: entity.title,
-          artist: entity.artist,
+          title: entity.title || 'Трек',
+          artist: entity.artist || 'Исполнитель',
           audioUrl: entity.audioUrl ?? entity.mediaUrl,
           coverUrl: entity.coverUrl ?? null,
-          duration: entity.duration,
+          duration: entity.duration || 0,
         };
 
         if (!track.audioUrl) return;
@@ -205,6 +205,7 @@ export const DialogsPage = () => {
         description: entity.text ?? null,
         createdAt: entity.date,
         likesCount: entity.stats?.likesCount ?? 0,
+        isLiked: entity.stats?.isLiked ?? false,
         viewsCount: entity.stats?.viewsCount ?? 0,
         commentsCount: entity.stats?.commentsCount ?? 0,
       });

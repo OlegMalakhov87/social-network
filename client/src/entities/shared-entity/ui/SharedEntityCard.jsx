@@ -92,7 +92,7 @@ export const SharedEntityCard = ({ entity, onPlayMedia, onOpenOriginal }) => {
                 <Image
                   src={entity.mediaUrl}
                   alt={entity.title || 'Изображение'}
-                  fallback="/image.jpg"
+                  fallback="/no-image-1200x720.png"
                   className={style.image}
                 />
               )}

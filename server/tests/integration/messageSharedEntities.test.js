@@ -114,7 +114,7 @@ test('Приватный пост нельзя переслать через API
 
     await assert.rejects(
       () => messageService.sendMessage(sender.id, receiver.id, content),
-      (error) => error.statusCode === 404 && error.code === 'POST_NOT_FOUND'
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
 
     const messagesCount = await Message.count({
@@ -236,7 +236,7 @@ test('Приватную фотографию нельзя переслать', 
             id: photo.id,
           })
         ),
-      (error) => error.statusCode === 404 && error.code === 'POST_NOT_FOUND'
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
   } finally {
     await photo.destroy();
@@ -600,8 +600,8 @@ test('Пересылка видео использует данные БД и с
     assert.equal(shared.type, 'video');
     assert.equal(shared.mediaType, 'video');
     assert.equal(shared.title, video.title);
-    assert.equal(shared.mediaUrl, video.videoUrl);
     assert.equal(shared.videoUrl, video.videoUrl);
+    assert.equal(shared.mediaUrl, video.videoUrl);
     assert.equal(shared.thumbnailUrl, video.thumbnailUrl);
     assert.equal(shared.previewUrl, video.previewUrl);
     assert.equal(shared.duration, video.duration);
@@ -647,6 +647,7 @@ test('Пересылка трека сохраняет данные для ау�
       title: 'Поддельный трек',
       artist: 'Другой исполнитель',
       audioUrl: '/uploads/fake-track.mp3',
+      mediaUrl: '/uploads/fake-track.mp3',
     });
 
     const result = await messageService.sendMessage(
@@ -722,8 +723,7 @@ test('Владелец не может переслать приватные в�
             receiver.id,
             JSON.stringify(entity)
           ),
-        (error) =>
-          error.statusCode === 404 && error.code === 'SHARED_MEDIA_NOT_FOUND'
+        (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
       );
     }
 
@@ -1086,7 +1086,7 @@ for (const { title, senderRole, receiverRole } of deniedShareCases) {
 
       await assert.rejects(
         () => messageService.sendMessage(sender.id, receiver.id, content),
-        (error) => error.statusCode === 404 && error.code === 'POST_NOT_FOUND'
+        (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
       );
 
       // При отказе новое сообщение не должно сохраняться.
@@ -1194,7 +1194,7 @@ test('Пересылка приватных медиа проверяет пра
         await assert.rejects(
           () => messageService.sendMessage(sender.id, receiver.id, content),
           (error) =>
-            error.statusCode === 404 && error.code === 'SHARED_MEDIA_NOT_FOUND'
+            error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
         );
 
         const count = await Message.count({

@@ -17,6 +17,7 @@ const { fetchLikedIds } = require('../utils/fetchLikedIds');
 const {
   deleteEntityWithRelations,
 } = require('../utils/deleteEntityWithRelations');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 
 // Ограничивает сортировку известными полями и закрывает подстановку SQL.
 const SORT_MAP = {
@@ -120,8 +121,8 @@ const videoService = {
         isInLibrary: !!libraryEntry,
         libraryId: libraryEntry?.id,
         viewsCount: videoData?.viewsCount,
-        commentsCount: Number(videoData.commentsCount) || 0,
-        likesCount: Number(videoData.likesCount) || 0,
+        commentsCount: Number(videoData.commentsCount) ?? 0,
+        likesCount: Number(videoData.likesCount) ?? 0,
         isLiked: likedIds.has(video.id),
         libraryItems: undefined,
       };
@@ -134,6 +135,50 @@ const videoService = {
         totalPages: Math.ceil(count / limit),
         currentPage: page,
         hasMore: page * limit < count,
+      },
+    };
+  },
+
+  /**
+   * Возвращает видео по ID с проверкой доступа.
+   *
+   * @param {number} videoId - Идентификатор видео.
+   * @param {number} currentUserId - Текущий пользователь.
+   * @returns {Promise<Object>} Объект { video }.
+   */
+  async getVideoById(videoId, currentUserId) {
+    await assertEntityVisible(Video, 'Video', videoId, currentUserId);
+
+    const video = await Video.findByPk(videoId, {
+      attributes: {
+        include: [
+          [likeCountLiteral('Video'), 'likesCount'],
+          [commentsCountLiteral('Video'), 'commentsCount'],
+        ],
+      },
+      include: [
+        {
+          model: User,
+          as: 'uploader',
+          attributes: ['id', 'name', 'avatarUrl'],
+        },
+      ],
+    });
+
+    if (!video) {
+      throw createError('Видео не найдено', 404, 'VIDEO_NOT_FOUND');
+    }
+
+    const data = video.toJSON();
+
+    const likedIds = await fetchLikedIds(currentUserId, 'Video', [videoId]);
+
+    return {
+      video: {
+        ...data,
+        likesCount: Number(data.likesCount) ?? 0,
+        commentsCount: Number(data.commentsCount) ?? 0,
+        isLiked: likedIds.has(videoId),
       },
     };
   },

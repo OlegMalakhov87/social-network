@@ -108,6 +108,7 @@ test('GET /posts/:id/shared → 404 для чужого приватного п�
   const owner = await createUser('owner');
   const stranger = await createUser('stranger');
   const token = await signToken(stranger);
+
   const post = await Post.create({
     userId: owner.id,
     text: 'secret',
@@ -121,7 +122,7 @@ test('GET /posts/:id/shared → 404 для чужого приватного п�
     });
     assert.equal(response.status, 404);
     const body = await response.json();
-    assert.equal(body.code, 'POST_NOT_FOUND');
+    assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
     await post.destroy();
     await owner.destroy();

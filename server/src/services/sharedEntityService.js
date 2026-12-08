@@ -1,20 +1,17 @@
 const { Op } = require('sequelize');
 
-const {
-  Like,
-  Comment,
-  Video,
-  Music,
-  User,
-  Message,
-} = require('../../db/models');
+const { User, Message } = require('../../db/models');
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
-const { assertEntityVisible } = require('../utils/assertEntityVisible');
+const videoService = require('./videoService');
+const musicService = require('./musicService');
 const { createError } = require('../utils/createError');
+const { likeCountLiteral } = require('../utils/likeCountLiteral');
 
-const MAX_MESSAGE_LENGTH = 2000;
+const MAX_MESSAGE_LENGTH = 2000; // Максимальная длина сообщения
+
+// Поддерживаемые типы сущностей
 const SUPPORTED_TYPES = new Set([
   'post',
   'photo',
@@ -24,6 +21,8 @@ const SUPPORTED_TYPES = new Set([
   'track',
   'message',
 ]);
+
+// Типы сущностей для пересылки
 const SHARED_ENTITY_TYPES = new Set([
   'post',
   'photo',
@@ -100,7 +99,6 @@ const serializeSharedEntity = (entity) => {
  * Проверяет пересылаемую сущность и формирует данные из БД.
  *
  * Проверяет существование и доступность исходной сущности.
- * Для видео и треков пересылка разрешена только при isPublic=true.
  * Обычный текст и неподдерживаемые типы пока возвращает без изменений.
  *
  * @param {string} content - Содержимое исходного сообщения
@@ -138,6 +136,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
   if (entity.type === 'message') {
     // Читает оригинал только из переписки, доступной отправителю.
     const sourceMessage = await Message.findOne({
+      attributes: {
+        include: [[likeCountLiteral('Message'), 'likesCount']],
+      },
       where: {
         id: entity.id,
         [Op.or]: [
@@ -164,7 +165,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
     }
 
-    // Вложенную пересылку пока не поддерживаем.
+    // Вложенную пересылку для сообщений пока не поддерживаем.
     // Не копируем старый снимок сущности без повторной проверки.
     if (isSharedEntityContent(sourceMessage.content)) {
       throw createError(
@@ -173,13 +174,6 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
         'NESTED_SHARE_NOT_SUPPORTED'
       );
     }
-
-    const likesCount = await Like.count({
-      where: {
-        targetType: 'Message',
-        targetId: sourceMessage.id,
-      },
-    });
 
     // Все данные оригинала берём из БД, а не из запроса.
     return serializeSharedEntity({
@@ -191,97 +185,66 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       mediaUrl: null,
       date: sourceMessage.updatedAt ?? sourceMessage.createdAt,
       stats: {
-        likesCount,
+        likesCount: Number(sourceMessage.likesCount) ?? 0,
+        isLiked: sourceMessage.isLiked,
       },
     });
   }
 
-  if (entity.type === 'video' || entity.type === 'track') {
-    const isVideo = entity.type === 'video';
-    const model = isVideo ? Video : Music;
-    const dbType = isVideo ? 'Video' : 'Music';
+  if (entity.type === 'video') {
+    // Проверяет доступ к видео для обоих участников.
+    const { video } = await videoService.getVideoById(entity.id, senderId);
 
-    // Получает исходную запись вместе с владельцем.
-    const media = await model.findByPk(entity.id, {
-      include: [
-        {
-          model: User,
-          as: 'uploader',
-          attributes: ['id', 'name', 'avatarUrl'],
-        },
-      ],
+    await videoService.getVideoById(entity.id, receiverId);
+
+    // Все поля формируются сервером, независимо от содержимого запроса.
+    return serializeSharedEntity({
+      id: video.id,
+      type: 'video',
+      mediaType: 'video',
+      mediaUrl: video.videoUrl,
+      videoUrl: video.videoUrl,
+      thumbnailUrl: video.thumbnailUrl ?? null,
+      previewUrl: video.previewUrl ?? null,
+      author: normalizeAuthor(video.uploader),
+      title: video.title ?? null,
+      text: video.description ?? null,
+      duration: video.duration ?? null,
+      date: video.updatedAt ?? video.createdAt,
+      stats: {
+        likesCount: Number(video.likesCount) ?? 0,
+        commentsCount: Number(video.commentsCount) ?? 0,
+        isLiked: video.isLiked,
+        viewsCount: Number(video.viewsCount) ?? 0,
+      },
     });
+  }
 
-    if (!media) {
-      throw createError(
-        'Медиа недоступно для пересылки',
-        404,
-        'SHARED_MEDIA_NOT_FOUND'
-      );
-    }
+  if (entity.type === 'track') {
+    // Проверяет доступ к треку для обоих участников.
+    const { track } = await musicService.getMusicById(entity.id, senderId);
 
-    try {
-      // Проверяет доступ к оригиналу для обоих участников.
-      await assertEntityVisible(model, dbType, media.id, senderId);
-
-      await assertEntityVisible(model, dbType, media.id, receiverId);
-    } catch (error) {
-      if (error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND') {
-        throw createError(
-          'Медиа недоступно для пересылки',
-          404,
-          'SHARED_MEDIA_NOT_FOUND'
-        );
-      }
-
-      throw error;
-    }
-
-    const [likesCount, commentsCount] = await Promise.all([
-      Like.count({
-        where: {
-          targetType: dbType,
-          targetId: media.id,
-        },
-      }),
-      Comment.count({
-        where: {
-          targetType: dbType,
-          targetId: media.id,
-        },
-      }),
-    ]);
+    await musicService.getMusicById(entity.id, receiverId);
 
     // Формирует единый формат карточки, сохраняя поля для плееров.
     return serializeSharedEntity({
-      id: media.id,
+      id: track.id,
       type: entity.type,
-      mediaType: isVideo ? 'video' : 'audio',
-      author: normalizeAuthor(media.uploader),
-      title: media.title,
-      text: media.description ?? null,
-      mediaUrl: isVideo ? media.videoUrl : media.audioUrl,
-      duration: media.duration,
-      date: media.updatedAt ?? media.createdAt,
-
-      ...(isVideo
-        ? {
-            videoUrl: media.videoUrl,
-            thumbnailUrl: media.thumbnailUrl,
-            previewUrl: media.previewUrl,
-          }
-        : {
-            audioUrl: media.audioUrl,
-            coverUrl: media.coverUrl ?? null,
-            artist: media.artist,
-          }),
-
+      mediaType: 'audio',
+      mediaUrl: track.audioUrl,
+      author: normalizeAuthor(track.uploader),
+      title: track.title,
+      text: track.description ?? null,
+      audioUrl: track.audioUrl,
+      coverUrl: track.coverUrl ?? null,
+      artist: track.artist,
+      duration: track.duration,
+      date: track.updatedAt ?? track.createdAt,
       stats: {
-        likesCount,
-        commentsCount,
-        ...(isVideo
-          ? { viewsCount: media.viewsCount ?? 0 }
-          : { playsCount: media.playsCount ?? 0 }),
+        likesCount: Number(track.likesCount) ?? 0,
+        commentsCount: Number(track.commentsCount) ?? 0,
+        isLiked: track.isLiked,
+        playsCount: Number(track.playsCount) ?? 0,
       },
     });
   }
@@ -295,13 +258,6 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
 
     await commentService.getCommentById(entity.id, receiverId);
 
-    const likesCount = await Like.count({
-      where: {
-        targetType: 'Comment',
-        targetId: comment.id,
-      },
-    });
-
     // Все поля формируются сервером, независимо от содержимого запроса.
     return serializeSharedEntity({
       id: comment.id,
@@ -314,7 +270,8 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       targetId: comment.targetId,
       date: comment.updatedAt ?? comment.createdAt,
       stats: {
-        likesCount,
+        likesCount: Number(comment.likesCount) ?? 0,
+        isLiked: comment.isLiked,
       },
     });
   }
@@ -335,9 +292,10 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
       mediaUrl: news.newsUrl ?? null,
       date: news.updatedAt ?? news.createdAt,
       stats: {
-        likesCount: news.likesCount ?? 0,
-        viewsCount: news.viewsCount ?? 0,
-        commentsCount: news.commentsCount ?? 0,
+        likesCount: Number(news.likesCount) ?? 0,
+        viewsCount: Number(news.viewsCount) ?? 0,
+        commentsCount: Number(news.commentsCount) ?? 0,
+        isLiked: news.isLiked,
       },
     });
   }
@@ -364,8 +322,9 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     mediaUrl: post.postUrl ?? null,
     date: post.updatedAt ?? post.createdAt,
     stats: {
-      likesCount: post.likesCount ?? 0,
-      commentsCount: post.commentsCount ?? 0,
+      likesCount: Number(post.likesCount) ?? 0,
+      commentsCount: Number(post.commentsCount) ?? 0,
+      isLiked: post.isLiked,
     },
   };
 

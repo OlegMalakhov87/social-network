@@ -14,5 +14,6 @@ export const normalizeSharedPhoto = (photo) => ({
   stats: {
     likesCount: photo.likesCount ?? 0,
     commentsCount: photo.commentsCount ?? 0,
+    isLiked: photo.isLiked,
   },
 });

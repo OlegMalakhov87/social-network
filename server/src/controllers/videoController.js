@@ -32,6 +32,22 @@ const videoController = {
   },
 
   /**
+   * Возвращает оригинальное видео с проверкой доступа.
+   */
+  getVideoById: async (req, res, next) => {
+    try {
+      const result = await videoService.getVideoById(
+        Number(req.params.videoId),
+        Number(req.user?.id)
+      );
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
    * Создает видео.
    *
    * @param {import('express').Request} req - Запрос Express

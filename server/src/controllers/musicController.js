@@ -32,6 +32,22 @@ const musicController = {
   },
 
   /**
+   * Возвращает оригинальный трек с проверкой доступа.
+   */
+  getMusicById: async (req, res, next) => {
+    try {
+      const result = await musicService.getMusicById(
+        Number(req.params.trackId),
+        Number(req.user?.id)
+      );
+
+      res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  /**
    * Создает трек.
    *
    * @param {import('express').Request} req - Запрос Express

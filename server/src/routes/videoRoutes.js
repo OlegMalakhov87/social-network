@@ -33,6 +33,14 @@ videoRoutes.get(
   videoController.getVideos
 );
 
+// Возвращает оригинальное видео с проверкой доступа.
+videoRoutes.get(
+  '/:videoId/shared',
+  validateIdParam('videoId'),
+  authMiddleware,
+  videoController.getVideoById
+);
+
 // Создает видео.
 videoRoutes.post(
   '/add',

@@ -18,5 +18,6 @@ export const normalizeSharedPost = (post) => ({
   stats: {
     likesCount: post.likesCount ?? 0,
     commentsCount: post.commentsCount ?? 0,
+    isLiked: post.isLiked,
   },
 });

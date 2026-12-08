@@ -11,6 +11,7 @@ const {
   deleteEntityWithRelations,
 } = require('../utils/deleteEntityWithRelations');
 const { validateMedia } = require('../utils/validateMedia');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 
 /**
  * Ограничивает сортировку известными полями и закрывает подстановку SQL.
@@ -118,9 +119,9 @@ const newsService = {
         const data = item.toJSON();
         return {
           ...data,
-          likesCount: Number(data.likesCount) || 0,
+          likesCount: Number(data.likesCount) ?? 0,
           isLiked: likedIds.has(item.id),
-          commentsCount: Number(data.commentsCount) || 0,
+          commentsCount: Number(data.commentsCount) ?? 0,
         };
       }),
       pagination: {
@@ -140,9 +141,15 @@ const newsService = {
    * @returns {Promise<Object>} { news }.
    */
   async getNewsById(newsId, currentUserId) {
+    await assertEntityVisible(News, 'News', newsId, currentUserId);
+
     const news = await News.findByPk(newsId, {
       attributes: {
         exclude: ['externalUrl', 'externalId', 'archivedAt', 'origin'],
+        include: [
+          [commentsCountLiteral('News'), 'commentsCount'],
+          [likeCountLiteral('News'), 'likesCount'],
+        ],
       },
       include: [
         {
@@ -150,12 +157,6 @@ const newsService = {
           as: 'uploader',
           attributes: ['id', 'name', 'avatarUrl'],
         },
-        {
-          model: Like,
-          as: 'likes',
-          attributes: ['id', 'userId'],
-        },
-        { model: Comment, as: 'comments', attributes: ['id', 'userId'] },
       ],
     });
 
@@ -163,12 +164,16 @@ const newsService = {
       throw createError('Новость не найдена', 404, 'NEWS_NOT_FOUND');
     }
 
+    const data = news.toJSON();
+
+    const likedIds = await fetchLikedIds(currentUserId, 'News', [newsId]);
+
     return {
       news: {
-        ...news.toJSON(),
-        likesCount: news.likes?.length,
-        isLiked: news.likes?.some((like) => like.userId === currentUserId),
-        commentsCount: news.comments?.length,
+        ...data,
+        likesCount: Number(data.likesCount) ?? 0,
+        commentsCount: Number(data.commentsCount) ?? 0,
+        isLiked: likedIds.has(newsId),
       },
     };
   },

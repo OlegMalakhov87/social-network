@@ -140,6 +140,9 @@ const commentService = {
    */
   async getCommentById(commentId, currentUserId) {
     const comment = await Comment.findByPk(commentId, {
+      attributes: {
+        include: [[likeCountLiteral('Comment'), 'likesCount']],
+      },
       include: [
         { model: User, as: 'author', attributes: ['id', 'name', 'avatarUrl'] },
       ],
@@ -162,7 +165,17 @@ const commentService = {
       currentUserId
     );
 
-    return { comment: comment.toJSON() };
+    const likedIds = await fetchLikedIds(currentUserId, 'Comment', [commentId]);
+
+    const data = comment.toJSON();
+
+    return {
+      comment: {
+        ...data,
+        likesCount: Number(data.likesCount) || 0,
+        isLiked: likedIds.has(commentId),
+      },
+    };
   },
 
   /**

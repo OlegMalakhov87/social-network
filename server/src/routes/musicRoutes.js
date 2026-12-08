@@ -33,6 +33,14 @@ musicRoutes.get(
   musicController.getMusic
 );
 
+// Возвращает оригинальный трек с проверкой доступа.
+musicRoutes.get(
+  '/:trackId/shared',
+  validateIdParam('trackId'),
+  authMiddleware,
+  musicController.getMusicById
+);
+
 // Создает трек.
 musicRoutes.post(
   '/add',

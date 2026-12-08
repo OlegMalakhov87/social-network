@@ -18,6 +18,7 @@ const {
   deleteEntityWithRelations,
 } = require('../utils/deleteEntityWithRelations');
 const { validateMedia } = require('../utils/validateMedia');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 
 /**
  * Ограничивает сортировку известными полями и закрывает подстановку SQL.
@@ -113,9 +114,9 @@ const postService = {
         const data = post.toJSON();
         return {
           ...data,
-          likesCount: Number(data.likesCount) || 0,
+          likesCount: Number(data.likesCount) ?? 0,
           isLiked: likedIds.has(post.id),
-          commentsCount: Number(data.commentsCount) || 0,
+          commentsCount: Number(data.commentsCount) ?? 0,
         };
       }),
       pagination: {
@@ -135,11 +136,17 @@ const postService = {
    * @returns {Promise<Object>} Объект с постом.
    */
   async getPostById(postId, currentUserId) {
+    await assertEntityVisible(Post, 'Post', postId, currentUserId);
+
     const post = await Post.findByPk(postId, {
+      attributes: {
+        include: [
+          [likeCountLiteral('Post'), 'likesCount'],
+          [commentsCountLiteral('Post'), 'commentsCount'],
+        ],
+      },
       include: [
         { model: User, as: 'author', attributes: ['id', 'name', 'avatarUrl'] },
-        { model: Like, as: 'likes', attributes: ['id', 'userId'] },
-        { model: Comment, as: 'comments', attributes: ['id', 'userId'] },
       ],
     });
 
@@ -147,35 +154,16 @@ const postService = {
       throw createError('Пост не найден', 404, 'POST_NOT_FOUND');
     }
 
-    // Проверяет право на чтение: свой, публичный или друг автора.
-    if (post.userId !== currentUserId) {
-      let canRead = post.isPublic === true;
+    const data = post.toJSON();
 
-      if (!canRead) {
-        const friendship = await Friend.findOne({
-          where: {
-            [Op.or]: [
-              { userId: currentUserId, friendId: post.userId },
-              { userId: post.userId, friendId: currentUserId },
-            ],
-            status: 'accepted',
-          },
-        });
-        canRead = Boolean(friendship);
-      }
-
-      // Не подтверждает существование приватного поста.
-      if (!canRead) {
-        throw createError('Пост не найден', 404, 'POST_NOT_FOUND');
-      }
-    }
+    const likedIds = await fetchLikedIds(currentUserId, 'Post', [postId]);
 
     return {
       post: {
-        ...post.toJSON(),
-        likesCount: post.likes?.length,
-        isLiked: post.likes?.some((like) => like.userId === currentUserId),
-        commentsCount: post.comments?.length,
+        ...data,
+        likesCount: Number(data.likesCount) ?? 0,
+        commentsCount: Number(data.commentsCount) ?? 0,
+        isLiked: likedIds.has(postId),
       },
     };
   },
