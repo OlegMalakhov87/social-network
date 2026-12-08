@@ -53,11 +53,11 @@ const validateUpdateVideo = [
     .bail()
     .toInt(),
 
-  optionalText('videoUrl', 500, 'Некорректный URL видео'),
-  optionalText('previewUrl', 500, 'Некорректный URL превью'),
-  optionalText('thumbnailUrl', 500, 'Некорректный URL обложки'),
+  optionalText('videoUrl', 1, 500, 'Некорректный URL видео'),
+  optionalText('previewUrl', 1, 500, 'Некорректный URL превью'),
+  optionalText('thumbnailUrl', 1, 500, 'Некорректный URL обложки'),
 
-  optionalText('category', 50, 'Некорректная категория'),
+  optionalText('category', 1, 50, 'Некорректная категория'),
 
   body('isPublic')
     .optional()

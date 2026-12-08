@@ -189,7 +189,7 @@ test('Не предлагает переход для неподдерживае
     <SharedEntityCard
       entity={{
         id: 42,
-        type: 'track',
+        type: 'message',
         stats: {},
       }}
       onOpenOriginal={jest.fn()}
@@ -201,4 +201,30 @@ test('Не предлагает переход для неподдерживае
       name: 'Открыть оригинал',
     })
   ).not.toBeInTheDocument();
+});
+
+test.each([
+  ['video', '/original/video/42'],
+  ['track', '/original/track/42'],
+])('Открывает оригинал типа %s', (type, expectedPath) => {
+  const onOpenOriginal = jest.fn();
+
+  render(
+    <SharedEntityCard
+      entity={{
+        id: 42,
+        type,
+        stats: {},
+      }}
+      onOpenOriginal={onOpenOriginal}
+    />
+  );
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Открыть оригинал',
+    })
+  );
+
+  expect(onOpenOriginal).toHaveBeenCalledWith(expectedPath);
 });

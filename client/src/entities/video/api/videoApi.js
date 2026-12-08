@@ -38,6 +38,22 @@ export const fetchVideosApi = async ({
 };
 
 /**
+ * Возвращает видео по ID с учётом прав пользователя.
+ *
+ * @param {number} videoId - Идентификатор видео.
+ * @param {Object} [options={}] - Параметры запроса.
+ * @param {AbortSignal} [options.signal] - Сигнал отмены.
+ * @returns {Promise<Object>} Видео.
+ */
+export const fetchVideoById = async (videoId, { signal } = {}) => {
+  const response = await api.get(`/videos/${videoId}/shared`, {
+    signal,
+  });
+
+  return VideoSchema.parse(response.data?.video);
+};
+
+/**
  * Загружает новое видео.
  *
  * @param {Object} formData - Поля видео

@@ -38,6 +38,22 @@ export const fetchTracksApi = async ({
 };
 
 /**
+ * Возвращает трек по ID с учётом прав пользователя.
+ *
+ * @param {number} trackId - Идентификатор трека.
+ * @param {Object} [options={}] - Параметры запроса.
+ * @param {AbortSignal} [options.signal] - Сигнал отмены.
+ * @returns {Promise<Object>} Трек.
+ */
+export const fetchTrackById = async (trackId, { signal } = {}) => {
+  const response = await api.get(`/music/${trackId}/shared`, {
+    signal,
+  });
+
+  return TrackSchema.parse(response.data?.track);
+};
+
+/**
  * Загружает новый трек.
  *
  * @param {Object} formData - Поля трека

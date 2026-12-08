@@ -9,8 +9,12 @@ import {
   normalizeSharedComment,
   normalizeSharedNews,
   normalizeSharedPost,
+  normalizeSharedTrack,
+  normalizeSharedVideo,
   SharedEntityCard,
 } from '../../../entities/shared-entity';
+import { fetchTrackById } from '../../../entities/track';
+import { fetchVideoById } from '../../../entities/video';
 import { useAbortableRequest } from '../../../shared/hooks';
 import {
   ContentEmptyState,
@@ -48,6 +52,18 @@ const OriginalEntityContent = ({ type, id }) => {
         if (type === 'comment') {
           const comment = await fetchCommentById(id, { signal });
           return normalizeSharedComment(comment);
+        }
+
+        if (type === 'video') {
+          const video = await fetchVideoById(id, { signal });
+
+          return normalizeSharedVideo(video);
+        }
+
+        if (type === 'track') {
+          const track = await fetchTrackById(id, { signal });
+
+          return normalizeSharedTrack(track);
         }
 
         const post = await fetchPostById(id, { signal });
