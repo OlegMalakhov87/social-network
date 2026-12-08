@@ -272,7 +272,9 @@ export const useContentFilter = ({
     unlockUser,
     items: filteredItems,
     isLoadingProfile:
-      (userLoading && !isOwnProfile) || (!isAuthReady && isOwnProfile),
+      userLoading ||
+      (Boolean(profileUserId) && !targetUser && !userError) ||
+      (!isAuthReady && isOwnProfile),
 
     toggleLikeItem: userLibrary?.toggleLikeItem,
     deleteFromLibrary: userLibrary?.deleteFromLibrary,
