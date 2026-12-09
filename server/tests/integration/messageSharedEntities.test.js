@@ -1227,3 +1227,99 @@ test('Пересылка приватных медиа проверяет пра
     await author.destroy();
   }
 });
+
+
+test('Пересланный пост сохраняется после изменения приватности и удаления оригинала', async () => {
+  const author = await createUser('snapshot-author');
+  const receiver = await createUser('snapshot-receiver');
+  const outsider = await createUser('snapshot-outsider');
+
+  let post;
+  let messageId;
+
+  try {
+    post = await Post.create({
+      userId: author.id,
+      type: 'text',
+      text: 'Текст оригинальной публикации',
+      isPublic: true,
+    });
+
+    const content = JSON.stringify({
+      type: 'post',
+      id: post.id,
+    });
+
+    // Пересылаем публичный пост.
+    const result = await messageService.sendMessage(
+      author.id,
+      receiver.id,
+      content
+    );
+
+    messageId = result.message.id;
+
+    const originalSnapshot = result.message.content;
+
+    // Автор делает пост приватным.
+    await post.update({ isPublic: false });
+
+    // Теперь отправить его постороннему нельзя.
+    await assert.rejects(
+      () =>
+        messageService.sendMessage(
+          author.id,
+          outsider.id,
+          content
+        ),
+      (error) =>
+        error.statusCode === 404 &&
+        error.code === 'ENTITY_NOT_FOUND'
+    );
+
+    // Но ранее отправленная копия осталась в переписке.
+    const conversation = await messageService.getConversation({
+      currentUserId: receiver.id,
+      partnerId: author.id,
+    });
+
+    const savedMessage = conversation.messages.find(
+      (message) => message.id === messageId
+    );
+
+    assert.ok(savedMessage);
+    assert.equal(savedMessage.content, originalSnapshot);
+
+    // Удаляем оригинальный пост.
+    await post.destroy();
+    post = null;
+
+    // Снимок по-прежнему доступен получателю.
+    const afterDeletion = await messageService.getConversation({
+      currentUserId: receiver.id,
+      partnerId: author.id,
+    });
+
+    const retainedMessage = afterDeletion.messages.find(
+      (message) => message.id === messageId
+    );
+
+    assert.ok(retainedMessage);
+    assert.equal(retainedMessage.content, originalSnapshot);
+
+    const shared = JSON.parse(retainedMessage.content);
+
+    assert.equal(shared.type, 'post');
+    assert.equal(shared.text, 'Текст оригинальной публикации');
+  } finally {
+    if (messageId) {
+      await Message.destroy({ where: { id: messageId } });
+    }
+
+    if (post) await post.destroy();
+
+    await outsider.destroy();
+    await receiver.destroy();
+    await author.destroy();
+  }
+});
