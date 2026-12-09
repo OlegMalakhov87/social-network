@@ -228,3 +228,40 @@ test.each([
 
   expect(onOpenOriginal).toHaveBeenCalledWith(expectedPath);
 });
+
+test.each([
+  {
+    type: 'photo',
+    mediaType: 'image',
+    mediaUrl: '/uploads/missing-photo.jpg',
+    alt: 'Изображение',
+    fallback: '/no-image-1200x720.png',
+  },
+  {
+    type: 'video',
+    mediaType: 'video',
+    mediaUrl: '/uploads/missing-video.mp4',
+    thumbnailUrl: '/uploads/missing-thumbnail.jpg',
+    alt: 'Видео',
+    fallback: '/no-thumbnail-1200x720.png',
+  },
+  {
+    type: 'track',
+    mediaType: 'audio',
+    mediaUrl: '/uploads/missing-track.mp3',
+    coverUrl: '/uploads/missing-cover.jpg',
+    alt: 'Обложка трека',
+    fallback: '/no-cover-640x360.png',
+  },
+])(
+  'Показывает заглушку, если изображение типа $type недоступно',
+  ({ alt, fallback, ...entity }) => {
+    render(<SharedEntityCard entity={{ id: 42, stats: {}, ...entity }} />);
+
+    const image = screen.getByAltText(alt);
+
+    fireEvent.error(image);
+
+    expect(image.getAttribute('src')).toBe(fallback);
+  }
+);
