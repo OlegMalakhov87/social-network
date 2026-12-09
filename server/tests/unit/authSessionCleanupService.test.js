@@ -1,9 +1,13 @@
-const { test, mock } = require('node:test');
+const { test, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const { Op } = require('sequelize');
 
-const { RefreshSession } = require('../../db/models');
+const { sequelize, RefreshSession } = require('../../db/models');
 const authSessionCleanupService = require('../../src/services/authSessionCleanupService');
+
+after(async () => {
+  await sequelize.close();
+});
 
 test('cleanupExpired удаляет сессии с истёкшим expiresAt', async () => {
   const destroyMock = mock.method(RefreshSession, 'destroy', async () => 3);

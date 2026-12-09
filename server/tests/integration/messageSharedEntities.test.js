@@ -15,6 +15,11 @@ const {
   Music,
 } = require('../../db/models');
 const messageService = require('../../src/services/messageService');
+const {
+  destroyByIds,
+  destroyRecords,
+  runCleanup,
+} = require('../helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -44,19 +49,22 @@ const createUser = async (name) => {
 };
 
 test('Пересылка публичного поста использует данные сервера', async () => {
-  const sender = await createUser('sender');
-  const receiver = await createUser('receiver');
-
-  const post = await Post.create({
-    userId: sender.id,
-    text: 'Настоящий текст поста',
-    type: 'text',
-    isPublic: true,
-  });
-
+  let sender;
+  let receiver;
+  let post;
   let messageId;
 
   try {
+    sender = await createUser('sender');
+    receiver = await createUser('receiver');
+
+    post = await Post.create({
+      userId: sender.id,
+      text: 'Настоящий текст поста',
+      type: 'text',
+      isPublic: true,
+    });
+
     const forgedContent = JSON.stringify({
       type: 'post',
       id: post.id,
@@ -85,28 +93,29 @@ test('Пересылка публичного поста использует д
     assert.equal(sharedPost.author.name, sender.name);
     assert.equal(sharedPost.mediaUrl, null);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    await post.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([post, sender, receiver]),
+    ]);
   }
 });
 
 test('Приватный пост нельзя переслать через API', async () => {
-  const sender = await createUser('sender');
-  const receiver = await createUser('receiver');
-
-  const post = await Post.create({
-    userId: sender.id,
-    text: 'Приватный пост',
-    type: 'text',
-    isPublic: false,
-  });
+  let sender;
+  let receiver;
+  let post;
 
   try {
+    sender = await createUser('sender');
+    receiver = await createUser('receiver');
+
+    post = await Post.create({
+      userId: sender.id,
+      text: 'Приватный пост',
+      type: 'text',
+      isPublic: false,
+    });
+
     const content = JSON.stringify({
       type: 'post',
       id: post.id,
@@ -126,19 +135,19 @@ test('Приватный пост нельзя переслать через API
 
     assert.equal(messagesCount, 0);
   } finally {
-    await post.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await destroyRecords([post, sender, receiver]);
   }
 });
 
 test('Обычное сообщение сохраняется без изменений', async () => {
-  const sender = await createUser('sender');
-  const receiver = await createUser('receiver');
-
+  let sender;
+  let receiver;
   let messageId;
 
   try {
+    sender = await createUser('sender');
+    receiver = await createUser('receiver');
+
     const result = await messageService.sendMessage(
       sender.id,
       receiver.id,
@@ -149,24 +158,25 @@ test('Обычное сообщение сохраняется без измен
 
     assert.equal(result.message.content, 'Привет! Как дела?');
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    await sender.destroy();
-    await receiver.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([sender, receiver]),
+    ]);
   }
 });
 
 test('Пересылка фотографии использует данные Post из БД', async () => {
-  const owner = await createUser('photo-owner');
-  const sender = await createUser('photo-sender');
-  const receiver = await createUser('photo-receiver');
-
+  let owner;
+  let sender;
+  let receiver;
   let photo;
   let messageId;
 
   try {
+    owner = await createUser('photo-owner');
+    sender = await createUser('photo-sender');
+    receiver = await createUser('photo-receiver');
+
     photo = await Post.create({
       userId: owner.id,
       type: 'image',
@@ -201,31 +211,30 @@ test('Пересылка фотографии использует данные 
     assert.equal(sharedPhoto.author.id, owner.id);
     assert.equal(sharedPhoto.author.name, owner.name);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    if (photo) await photo.destroy();
-
-    await owner.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([photo, owner, sender, receiver]),
+    ]);
   }
 });
 
 test('Приватную фотографию нельзя переслать', async () => {
-  const sender = await createUser('photo-sender');
-  const receiver = await createUser('photo-receiver');
-
-  const photo = await Post.create({
-    userId: sender.id,
-    type: 'image',
-    text: 'Приватная фотография',
-    postUrl: '/uploads/private-photo.jpg',
-    isPublic: false,
-  });
+  let sender;
+  let receiver;
+  let photo;
 
   try {
+    sender = await createUser('photo-sender');
+    receiver = await createUser('photo-receiver');
+
+    photo = await Post.create({
+      userId: sender.id,
+      type: 'image',
+      text: 'Приватная фотография',
+      postUrl: '/uploads/private-photo.jpg',
+      isPublic: false,
+    });
+
     await assert.rejects(
       () =>
         messageService.sendMessage(
@@ -239,24 +248,26 @@ test('Приватную фотографию нельзя переслать', 
       (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
   } finally {
-    await photo.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await destroyRecords([photo, sender, receiver]);
   }
 });
 
 test('Текстовый пост нельзя выдавать за фотографию', async () => {
-  const sender = await createUser('sender');
-  const receiver = await createUser('receiver');
-
-  const post = await Post.create({
-    userId: sender.id,
-    type: 'text',
-    text: 'Обычный текстовый пост',
-    isPublic: true,
-  });
+  let sender;
+  let receiver;
+  let post;
 
   try {
+    sender = await createUser('sender');
+    receiver = await createUser('receiver');
+
+    post = await Post.create({
+      userId: sender.id,
+      type: 'text',
+      text: 'Обычный текстовый пост',
+      isPublic: true,
+    });
+
     await assert.rejects(
       () =>
         messageService.sendMessage(
@@ -270,21 +281,22 @@ test('Текстовый пост нельзя выдавать за фотог�
       (error) => error.statusCode === 404 && error.code === 'POST_NOT_FOUND'
     );
   } finally {
-    await post.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await destroyRecords([post, sender, receiver]);
   }
 });
 
 test('Пересылка новости использует достоверные данные БД', async () => {
-  const owner = await createUser('news-owner');
-  const sender = await createUser('news-sender');
-  const receiver = await createUser('news-receiver');
-
+  let owner;
+  let sender;
+  let receiver;
   let news;
   let messageId;
 
   try {
+    owner = await createUser('news-owner');
+    sender = await createUser('news-sender');
+    receiver = await createUser('news-receiver');
+
     news = await News.create({
       uploadedBy: owner.id,
       title: 'Оригинальный заголовок',
@@ -321,28 +333,26 @@ test('Пересылка новости использует достоверн�
     assert.equal(sharedNews.author.id, owner.id);
     assert.equal(sharedNews.author.name, owner.name);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    if (news) await news.destroy();
-
-    await owner.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([news, owner, sender, receiver]),
+    ]);
   }
 });
 
 test('Пересылка комментария использует достоверные данные БД', async () => {
-  const author = await createUser('comment-author');
-  const sender = await createUser('comment-sender');
-  const receiver = await createUser('comment-receiver');
-
+  let author;
+  let sender;
+  let receiver;
   let post;
   let comment;
   let messageId;
 
   try {
+    author = await createUser('comment-author');
+    sender = await createUser('comment-sender');
+    receiver = await createUser('comment-receiver');
+
     post = await Post.create({
       userId: author.id,
       type: 'text',
@@ -386,30 +396,27 @@ test('Пересылка комментария использует досто�
     assert.equal(shared.author.id, author.id);
     assert.equal(shared.author.name, author.name);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-    if (comment) await comment.destroy();
-    if (post) await post.destroy();
-
-    await receiver.destroy();
-    await sender.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([comment, post, receiver, sender, author]),
+    ]);
   }
 });
 
 test('Комментарий приватного поста доступен для пересылки только пользователям с правами', async () => {
-  const author = await createUser('comment-author');
-  const friend = await createUser('comment-friend');
-  const outsider = await createUser('comment-outsider');
-
+  let author;
+  let friend;
+  let outsider;
   let post;
   let comment;
   let friendship;
-
   const sentMessageIds = [];
 
   try {
+    author = await createUser('comment-author');
+    friend = await createUser('comment-friend');
+    outsider = await createUser('comment-outsider');
+
     post = await Post.create({
       userId: author.id,
       type: 'text',
@@ -429,7 +436,7 @@ test('Комментарий приватного поста доступен д
       id: comment.id,
     });
 
-    // Пока дружбы нет, получатель не имеет доступа.
+    // Без дружбы получатель не имеет доступа.
     await assert.rejects(
       () => messageService.sendMessage(author.id, friend.id, content),
       (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
@@ -441,7 +448,7 @@ test('Комментарий приватного поста доступен д
       status: 'accepted',
     });
 
-    // Автор может переслать комментарий своему другу.
+    // Автор пересылает комментарий своему другу.
     const result = await messageService.sendMessage(
       author.id,
       friend.id,
@@ -457,7 +464,7 @@ test('Комментарий приватного поста доступен д
     assert.equal(shared.text, comment.text);
     assert.equal(shared.targetId, post.id);
 
-    // Друг тоже может переслать комментарий автору.
+    // Друг пересылает комментарий автору.
     const reverseResult = await messageService.sendMessage(
       friend.id,
       author.id,
@@ -466,13 +473,13 @@ test('Комментарий приватного поста доступен д
 
     sentMessageIds.push(reverseResult.message.id);
 
-    // Друг не может отправить комментарий постороннему.
+    // Друг не отправляет комментарий постороннему.
     await assert.rejects(
       () => messageService.sendMessage(friend.id, outsider.id, content),
       (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
 
-    // Посторонний не может отправить комментарий другу автора.
+    // Посторонний не отправляет комментарий другу автора.
     await assert.rejects(
       () => messageService.sendMessage(outsider.id, friend.id, content),
       (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
@@ -487,31 +494,24 @@ test('Комментарий приватного поста доступен д
 
     assert.equal(unauthorizedCount, 0);
   } finally {
-    if (sentMessageIds.length > 0) {
-      await Message.destroy({
-        where: { id: sentMessageIds },
-      });
-    }
-
-    if (friendship) await friendship.destroy();
-    if (comment) await comment.destroy();
-    if (post) await post.destroy();
-
-    await outsider.destroy();
-    await friend.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, sentMessageIds),
+      () => destroyRecords([friendship, comment, post, outsider, friend, author]),
+    ]);
   }
 });
 
 test('Комментарий новости можно переслать другому пользователю', async () => {
-  const author = await createUser('news-comment-author');
-  const receiver = await createUser('news-comment-receiver');
-
+  let author;
+  let receiver;
   let news;
   let comment;
   let messageId;
 
   try {
+    author = await createUser('news-comment-author');
+    receiver = await createUser('news-comment-receiver');
+
     news = await News.create({
       uploadedBy: author.id,
       title: 'Публичная новость',
@@ -545,26 +545,25 @@ test('Комментарий новости можно переслать дру
     assert.equal(shared.targetType, 'News');
     assert.equal(shared.targetId, news.id);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-    if (comment) await comment.destroy();
-    if (news) await news.destroy();
-
-    await receiver.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([comment, news, receiver, author]),
+    ]);
   }
 });
 
 test('Пересылка видео использует данные БД и сохраняет поля плеера', async () => {
-  const owner = await createUser('video-owner');
-  const sender = await createUser('video-sender');
-  const receiver = await createUser('video-receiver');
-
+  let owner;
+  let sender;
+  let receiver;
   let video;
   let messageId;
 
   try {
+    owner = await createUser('video-owner');
+    sender = await createUser('video-sender');
+    receiver = await createUser('video-receiver');
+
     video = await Video.create({
       uploadedBy: owner.id,
       title: 'Оригинальное видео',
@@ -608,26 +607,25 @@ test('Пересылка видео использует данные БД и с
     assert.equal(shared.author.id, owner.id);
     assert.equal(shared.author.name, owner.name);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-    if (video) await video.destroy();
-
-    await receiver.destroy();
-    await sender.destroy();
-    await owner.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([video, receiver, sender, owner]),
+    ]);
   }
 });
 
 test('Пересылка трека сохраняет данные для аудиоплеера', async () => {
-  const owner = await createUser('track-owner');
-  const sender = await createUser('track-sender');
-  const receiver = await createUser('track-receiver');
-
+  let owner;
+  let sender;
+  let receiver;
   let track;
   let messageId;
 
   try {
+    owner = await createUser('track-owner');
+    sender = await createUser('track-sender');
+    receiver = await createUser('track-receiver');
+
     track = await Music.create({
       uploadedBy: owner.id,
       title: 'Оригинальный трек',
@@ -670,25 +668,23 @@ test('Пересылка трека сохраняет данные для ау�
     assert.equal(shared.duration, track.duration);
     assert.equal(shared.author.id, owner.id);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-    if (track) await track.destroy();
-
-    await receiver.destroy();
-    await sender.destroy();
-    await owner.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([track, receiver, sender, owner]),
+    ]);
   }
 });
 
 test('Владелец не может переслать приватные видео и треки постороннему', async () => {
-  const sender = await createUser('private-media-owner');
-  const receiver = await createUser('private-media-receiver');
-
+  let sender;
+  let receiver;
   let video;
   let track;
 
   try {
+    sender = await createUser('private-media-owner');
+    receiver = await createUser('private-media-receiver');
+
     video = await Video.create({
       uploadedBy: sender.id,
       title: 'Приватное видео',
@@ -736,23 +732,22 @@ test('Владелец не может переслать приватные в�
 
     assert.equal(count, 0);
   } finally {
-    if (track) await track.destroy();
-    if (video) await video.destroy();
-
-    await receiver.destroy();
-    await sender.destroy();
+    await destroyRecords([track, video, receiver, sender]);
   }
 });
 
 test('Пересылать сообщение могут оба участника исходного диалога', async () => {
-  const author = await createUser('message-author');
-  const participant = await createUser('message-participant');
-  const receiver = await createUser('forward-receiver');
-
-  const forwardedIds = [];
+  let author;
+  let participant;
+  let receiver;
   let source;
+  const forwardedIds = [];
 
   try {
+    author = await createUser('message-author');
+    participant = await createUser('message-participant');
+    receiver = await createUser('forward-receiver');
+
     source = await Message.create({
       senderId: author.id,
       receiverId: participant.id,
@@ -785,27 +780,26 @@ test('Пересылать сообщение могут оба участник
       assert.equal(shared.author.name, author.name);
     }
   } finally {
-    await Message.destroy({
-      where: { id: forwardedIds },
-    });
-
-    if (source) await source.destroy();
-
-    await receiver.destroy();
-    await participant.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, forwardedIds),
+      () => destroyRecords([source, receiver, participant, author]),
+    ]);
   }
 });
 
 test('Посторонний пользователь не может переслать чужое сообщение', async () => {
-  const author = await createUser('source-author');
-  const participant = await createUser('source-participant');
-  const stranger = await createUser('stranger');
-  const receiver = await createUser('receiver');
-
+  let author;
+  let participant;
+  let stranger;
+  let receiver;
   let source;
 
   try {
+    author = await createUser('source-author');
+    participant = await createUser('source-participant');
+    stranger = await createUser('stranger');
+    receiver = await createUser('receiver');
+
     source = await Message.create({
       senderId: author.id,
       receiverId: participant.id,
@@ -834,23 +828,22 @@ test('Посторонний пользователь не может перес
 
     assert.equal(count, 0);
   } finally {
-    if (source) await source.destroy();
-
-    await receiver.destroy();
-    await stranger.destroy();
-    await participant.destroy();
-    await author.destroy();
+    await destroyRecords([source, receiver, stranger, participant, author]);
   }
 });
 
 test('Скрытое сообщение нельзя переслать повторно', async () => {
-  const author = await createUser('source-author');
-  const participant = await createUser('source-participant');
-  const receiver = await createUser('receiver');
-
+  let author;
+  let participant;
+  let receiver;
   let source;
+  let forwardedId;
 
   try {
+    author = await createUser('source-author');
+    participant = await createUser('source-participant');
+    receiver = await createUser('receiver');
+
     source = await Message.create({
       senderId: author.id,
       receiverId: participant.id,
@@ -868,36 +861,36 @@ test('Скрытое сообщение нельзя переслать повт
       (error) => error.statusCode === 404 && error.code === 'MESSAGE_NOT_FOUND'
     );
 
-    // Отправитель ещё видит сообщение и вправе его переслать.
+    // Отправитель ещё видит сообщение и пересылает его.
     const result = await messageService.sendMessage(
       author.id,
       receiver.id,
       content
     );
 
+    forwardedId = result.message.id;
+
     assert.equal(JSON.parse(result.message.content).text, source.content);
-
-    await Message.destroy({
-      where: { id: result.message.id },
-    });
   } finally {
-    if (source) await source.destroy();
-
-    await receiver.destroy();
-    await participant.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, forwardedId),
+      () => destroyRecords([source, receiver, participant, author]),
+    ]);
   }
 });
 
 test('Повторная пересылка вложенной сущности пока не поддерживается', async () => {
-  const author = await createUser('source-author');
-  const participant = await createUser('source-participant');
-  const receiver = await createUser('receiver');
-
+  let author;
+  let participant;
+  let receiver;
   let source;
 
   try {
-    // Исходное сообщение уже содержит пересланный пост.
+    author = await createUser('source-author');
+    participant = await createUser('source-participant');
+    receiver = await createUser('receiver');
+
+    // Исходное сообщение содержит пересланный пост.
     source = await Message.create({
       senderId: author.id,
       receiverId: participant.id,
@@ -908,7 +901,7 @@ test('Повторная пересылка вложенной сущности 
       }),
     });
 
-    // Пользователь пытается переслать сообщение с пересланным постом.
+    // Участник пытается переслать сообщение с пересланным постом.
     const content = JSON.stringify({
       type: 'message',
       id: source.id,
@@ -920,7 +913,7 @@ test('Повторная пересылка вложенной сущности 
         error.statusCode === 400 && error.code === 'NESTED_SHARE_NOT_SUPPORTED'
     );
 
-    // При отказе новое сообщение не должно сохраняться.
+    // Отказ не сохраняет новое сообщение.
     const count = await Message.count({
       where: {
         senderId: participant.id,
@@ -930,22 +923,20 @@ test('Повторная пересылка вложенной сущности 
 
     assert.equal(count, 0);
   } finally {
-    if (source) await source.destroy();
-
-    await receiver.destroy();
-    await participant.destroy();
-    await author.destroy();
+    await destroyRecords([source, receiver, participant, author]);
   }
 });
 
 test('Пересланный видеопост сохраняет тип медиа и адреса превью', async () => {
-  const author = await createUser('video-post-author');
-  const receiver = await createUser('video-post-receiver');
-
+  let author;
+  let receiver;
   let post;
   let messageId;
 
   try {
+    author = await createUser('video-post-author');
+    receiver = await createUser('video-post-receiver');
+
     post = await Post.create({
       userId: author.id,
       type: 'video',
@@ -977,25 +968,23 @@ test('Пересланный видеопост сохраняет тип мед
     assert.equal(shared.thumbnailUrl, post.thumbnailUrl);
     assert.equal(shared.previewUrl, post.previewUrl);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    if (post) await post.destroy();
-
-    await receiver.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([post, receiver, author]),
+    ]);
   }
 });
 
 test('Пересланная видеоновость сохраняет тип медиа и адреса превью', async () => {
-  const author = await createUser('video-news-author');
-  const receiver = await createUser('video-news-receiver');
-
+  let author;
+  let receiver;
   let news;
   let messageId;
 
   try {
+    author = await createUser('video-news-author');
+    receiver = await createUser('video-news-receiver');
+
     news = await News.create({
       uploadedBy: author.id,
       title: 'Видеоновость',
@@ -1027,14 +1016,10 @@ test('Пересланная видеоновость сохраняет тип 
     assert.equal(shared.thumbnailUrl, news.thumbnailUrl);
     assert.equal(shared.previewUrl, news.previewUrl);
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    if (news) await news.destroy();
-
-    await receiver.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([news, receiver, author]),
+    ]);
   }
 });
 
@@ -1053,14 +1038,17 @@ const deniedShareCases = [
 
 for (const { title, senderRole, receiverRole } of deniedShareCases) {
   test(title, async () => {
-    const author = await createUser('post-author');
-    const friend = await createUser('post-friend');
-    const outsider = await createUser('post-outsider');
-
+    let author;
+    let friend;
+    let outsider;
     let friendship;
     let post;
 
     try {
+      author = await createUser('post-author');
+      friend = await createUser('post-friend');
+      outsider = await createUser('post-outsider');
+
       friendship = await Friend.create({
         userId: author.id,
         friendId: friend.id,
@@ -1078,7 +1066,7 @@ for (const { title, senderRole, receiverRole } of deniedShareCases) {
       const sender = users[senderRole];
       const receiver = users[receiverRole];
 
-      // Отправляем ссылку на оригинальный пост.
+      // Отправляет ссылку на оригинальный пост.
       const content = JSON.stringify({
         type: 'post',
         id: post.id,
@@ -1089,7 +1077,7 @@ for (const { title, senderRole, receiverRole } of deniedShareCases) {
         (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
       );
 
-      // При отказе новое сообщение не должно сохраняться.
+      // Отказ не сохраняет новое сообщение.
       const count = await Message.count({
         where: {
           senderId: sender.id,
@@ -1099,29 +1087,27 @@ for (const { title, senderRole, receiverRole } of deniedShareCases) {
 
       assert.equal(count, 0);
     } finally {
-      if (post) await post.destroy();
-      if (friendship) await friendship.destroy();
-
-      await outsider.destroy();
-      await friend.destroy();
-      await author.destroy();
+      await destroyRecords([post, friendship, outsider, friend, author]);
     }
   });
 }
 
 test('Пересылка приватных медиа проверяет права обоих участников', async () => {
-  const author = await createUser('media-author');
-  const friendA = await createUser('media-friend-a');
-  const friendB = await createUser('media-friend-b');
-  const outsider = await createUser('media-outsider');
-
+  let author;
+  let friendA;
+  let friendB;
+  let outsider;
+  let video;
+  let track;
   const friendships = [];
   const sentMessageIds = [];
 
-  let video;
-  let track;
-
   try {
+    author = await createUser('media-author');
+    friendA = await createUser('media-friend-a');
+    friendB = await createUser('media-friend-b');
+    outsider = await createUser('media-outsider');
+
     for (const friend of [friendA, friendB]) {
       const friendship = await Friend.create({
         userId: author.id,
@@ -1173,7 +1159,7 @@ test('Пересылка приватных медиа проверяет пра
     for (const entity of entities) {
       const content = JSON.stringify(entity);
 
-      // Оба участника имеют доступ.
+      // Оба участника имеют доступ к материалу.
       for (const [sender, receiver] of allowed) {
         const result = await messageService.sendMessage(
           sender.id,
@@ -1189,7 +1175,7 @@ test('Пересылка приватных медиа проверяет пра
         assert.equal(shared.id, entity.id);
       }
 
-      // У одного участника нет доступа.
+      // Один из участников не имеет доступа.
       for (const [sender, receiver] of denied) {
         await assert.rejects(
           () => messageService.sendMessage(sender.id, receiver.id, content),
@@ -1208,36 +1194,25 @@ test('Пересылка приватных медиа проверяет пра
       }
     }
   } finally {
-    if (sentMessageIds.length > 0) {
-      await Message.destroy({
-        where: { id: sentMessageIds },
-      });
-    }
-
-    if (track) await track.destroy();
-    if (video) await video.destroy();
-
-    for (const friendship of friendships) {
-      await friendship.destroy();
-    }
-
-    await outsider.destroy();
-    await friendB.destroy();
-    await friendA.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, sentMessageIds),
+      () => destroyRecords([track, video, ...friendships, outsider, friendB, friendA, author]),
+    ]);
   }
 });
 
-
 test('Пересланный пост сохраняется после изменения приватности и удаления оригинала', async () => {
-  const author = await createUser('snapshot-author');
-  const receiver = await createUser('snapshot-receiver');
-  const outsider = await createUser('snapshot-outsider');
-
+  let author;
+  let receiver;
+  let outsider;
   let post;
   let messageId;
 
   try {
+    author = await createUser('snapshot-author');
+    receiver = await createUser('snapshot-receiver');
+    outsider = await createUser('snapshot-outsider');
+
     post = await Post.create({
       userId: author.id,
       type: 'text',
@@ -1250,7 +1225,7 @@ test('Пересланный пост сохраняется после изме
       id: post.id,
     });
 
-    // Пересылаем публичный пост.
+    // Пересылает публичный пост.
     const result = await messageService.sendMessage(
       author.id,
       receiver.id,
@@ -1264,20 +1239,13 @@ test('Пересланный пост сохраняется после изме
     // Автор делает пост приватным.
     await post.update({ isPublic: false });
 
-    // Теперь отправить его постороннему нельзя.
+    // Посторонний больше не может отправить этот пост.
     await assert.rejects(
-      () =>
-        messageService.sendMessage(
-          author.id,
-          outsider.id,
-          content
-        ),
-      (error) =>
-        error.statusCode === 404 &&
-        error.code === 'ENTITY_NOT_FOUND'
+      () => messageService.sendMessage(author.id, outsider.id, content),
+      (error) => error.statusCode === 404 && error.code === 'ENTITY_NOT_FOUND'
     );
 
-    // Но ранее отправленная копия осталась в переписке.
+    // Ранее отправленная копия остаётся в переписке.
     const conversation = await messageService.getConversation({
       currentUserId: receiver.id,
       partnerId: author.id,
@@ -1290,11 +1258,11 @@ test('Пересланный пост сохраняется после изме
     assert.ok(savedMessage);
     assert.equal(savedMessage.content, originalSnapshot);
 
-    // Удаляем оригинальный пост.
+    // Удаляет оригинальный пост.
     await post.destroy();
     post = null;
 
-    // Снимок по-прежнему доступен получателю.
+    // Снимок остаётся доступен получателю.
     const afterDeletion = await messageService.getConversation({
       currentUserId: receiver.id,
       partnerId: author.id,
@@ -1312,14 +1280,9 @@ test('Пересланный пост сохраняется после изме
     assert.equal(shared.type, 'post');
     assert.equal(shared.text, 'Текст оригинальной публикации');
   } finally {
-    if (messageId) {
-      await Message.destroy({ where: { id: messageId } });
-    }
-
-    if (post) await post.destroy();
-
-    await outsider.destroy();
-    await receiver.destroy();
-    await author.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messageId),
+      () => destroyRecords([post, outsider, receiver, author]),
+    ]);
   }
 });

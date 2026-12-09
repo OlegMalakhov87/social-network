@@ -7,6 +7,7 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
+const { destroyRecords, runCleanup } = require('../helpers/cleanup');
 const {
   sequelize,
   User,
@@ -54,7 +55,12 @@ after(async () => {
 });
 
 test('GET /posts/:userId возвращает точный commentsCount без раздувания', async () => {
-  const user = await User.create({
+  let user;
+  let post;
+  let comments = [];
+
+  try {
+    user = await User.create({
     name: `count-test-${randomUUID()}`,
     email: createTestEmail(),
     passwordHash: await bcrypt.hash('test-password', 4),
@@ -67,14 +73,14 @@ test('GET /posts/:userId возвращает точный commentsCount без 
     { expiresIn: '15m' }
   );
 
-  const post = await Post.create({
-    userId: user.id,
-    text: 'test post',
-    type: 'text',
-    isPublic: true,
-  });
+    post = await Post.create({
+      userId: user.id,
+      text: 'test post',
+      type: 'text',
+      isPublic: true,
+    });
 
-  const comments = await Promise.all(
+    comments = await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
       Comment.create({
         userId: user.id,
@@ -85,7 +91,6 @@ test('GET /posts/:userId возвращает точный commentsCount без 
     )
   );
 
-  try {
     const response = await fetch(
       `${baseUrl}/api/posts/${user.id}?page=1&limit=30`,
       {
@@ -105,14 +110,21 @@ test('GET /posts/:userId возвращает точный commentsCount без 
       'Массив comments не должен возвращаться'
     );
   } finally {
-    for (const c of comments) await c.destroy();
-    await post.destroy();
-    await user.destroy();
+    await runCleanup([
+      () => destroyRecords(comments),
+      () => destroyRecords([post, user]),
+    ]);
   }
 });
 
 test('GET /uservideolibrary возвращает commentsCount для видео в библиотеке', async () => {
-  const user = await User.create({
+  let user;
+  let video;
+  let library;
+  let comments = [];
+
+  try {
+    user = await User.create({
     name: `lib-test-${randomUUID()}`,
     email: createTestEmail(),
     passwordHash: await bcrypt.hash('test-password', 4),
@@ -125,7 +137,7 @@ test('GET /uservideolibrary возвращает commentsCount для видео
     { expiresIn: '15m' }
   );
 
-  const video = await Video.create({
+    video = await Video.create({
     uploadedBy: user.id,
     title: 'test video',
     duration: 60,
@@ -138,7 +150,7 @@ test('GET /uservideolibrary возвращает commentsCount для видео
     viewsCount: 0,
   });
 
-  const library = await UserVideoLibrary.create({
+    library = await UserVideoLibrary.create({
     userId: user.id,
     videoId: video.id,
     isFavorite: false,
@@ -146,7 +158,7 @@ test('GET /uservideolibrary возвращает commentsCount для видео
     viewsCount: 0,
   });
 
-  const comments = await Promise.all(
+    comments = await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
       Comment.create({
         userId: user.id,
@@ -157,7 +169,6 @@ test('GET /uservideolibrary возвращает commentsCount для видео
     )
   );
 
-  try {
     const response = await fetch(
       `${baseUrl}/api/uservideolibrary?page=1&limit=30&sortKey=dateDesc`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -175,15 +186,21 @@ test('GET /uservideolibrary возвращает commentsCount для видео
       'Массив comments не должен возвращаться'
     );
   } finally {
-    for (const c of comments) await c.destroy();
-    await library.destroy();
-    await video.destroy();
-    await user.destroy();
+    await runCleanup([
+      () => destroyRecords(comments),
+      () => destroyRecords([library, video, user]),
+    ]);
   }
 });
 
 test('GET /usermusiclibrary  возвращает commentsCount для треков в библиотеке', async () => {
-  const user = await User.create({
+  let user;
+  let track;
+  let library;
+  let comments = [];
+
+  try {
+    user = await User.create({
     name: `lib-test-${randomUUID()}`,
     email: createTestEmail(),
     passwordHash: await bcrypt.hash('test-password', 4),
@@ -196,7 +213,7 @@ test('GET /usermusiclibrary  возвращает commentsCount для трек�
     { expiresIn: '15m' }
   );
 
-  const track = await Music.create({
+    track = await Music.create({
     uploadedBy: user.id,
     title: 'test track',
     artist: 'test artist',
@@ -209,14 +226,14 @@ test('GET /usermusiclibrary  возвращает commentsCount для трек�
     playsCount: 0,
   });
 
-  const library = await UserMusicLibrary.create({
+    library = await UserMusicLibrary.create({
     userId: user.id,
     trackId: track.id,
     isFavorite: false,
     playsCount: 0,
   });
 
-  const comments = await Promise.all(
+    comments = await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
       Comment.create({
         userId: user.id,
@@ -227,7 +244,6 @@ test('GET /usermusiclibrary  возвращает commentsCount для трек�
     )
   );
 
-  try {
     const response = await fetch(
       `${baseUrl}/api/usermusiclibrary?page=1&limit=30&sortKey=dateDesc`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -245,9 +261,9 @@ test('GET /usermusiclibrary  возвращает commentsCount для трек�
       'Массив comments не должен возвращаться'
     );
   } finally {
-    for (const c of comments) await c.destroy();
-    await library.destroy();
-    await track.destroy();
-    await user.destroy();
+    await runCleanup([
+      () => destroyRecords(comments),
+      () => destroyRecords([library, track, user]),
+    ]);
   }
 });

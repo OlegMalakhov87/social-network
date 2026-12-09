@@ -5,6 +5,11 @@ const bcrypt = require('bcryptjs');
 
 const { sequelize, User, Message } = require('../../db/models');
 const messageService = require('../../src/services/messageService');
+const {
+  destroyByIds,
+  destroyRecords,
+  runCleanup,
+} = require('../helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -28,13 +33,16 @@ const createUser = async (name) => {
 };
 
 test('Отметка прочтения затрагивает только входящие сообщения', async () => {
-  const senderA = await createUser('sender-a');
-  const senderB = await createUser('sender-b');
-  const receiver = await createUser('receiver');
-
+  let senderA;
+  let senderB;
+  let receiver;
   const messages = [];
 
   try {
+    senderA = await createUser('sender-a');
+    senderB = await createUser('sender-b');
+    receiver = await createUser('receiver');
+
     const first = await Message.create({
       senderId: senderA.id,
       receiverId: receiver.id,
@@ -84,12 +92,9 @@ test('Отметка прочтения затрагивает только вх
 
     assert.deepEqual(repeated.readReceipts, []);
   } finally {
-    await Message.destroy({
-      where: { id: messages.map((message) => message.id) },
-    });
-
-    await senderA.destroy();
-    await senderB.destroy();
-    await receiver.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messages.map((message) => message.id)),
+      () => destroyRecords([senderA, senderB, receiver]),
+    ]);
   }
 });

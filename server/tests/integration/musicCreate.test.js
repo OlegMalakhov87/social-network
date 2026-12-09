@@ -43,31 +43,33 @@ after(async () => {
 });
 
 test('POST /api/music/add создаёт трек без обложки', async () => {
-  const user = await User.create({
-    name: `music-test-${randomUUID()}`,
-    email: `test-${randomUUID().replaceAll('-', '')}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
-
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
-
-  const audioUrl = `/uploads/music/tracks/test-${randomUUID()}.mp3`;
-
-  await temporaryMediaService.registerMany([
-    {
-      userId: user.id,
-      url: audioUrl,
-      mediaType: 'audio',
-      fieldName: 'audioUrl',
-    },
-  ]);
+  let user;
+  let sessionId;
+  let token;
+  let audioUrl;
 
   try {
+    user = await User.create({
+      name: `music-test-${randomUUID()}`,
+      email: `test-${randomUUID().replaceAll('-', '')}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+    ({ sessionId } = await refreshSessionService.create(user.id));
+    token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+    audioUrl = `/uploads/music/tracks/test-${randomUUID()}.mp3`;
+    await temporaryMediaService.registerMany([
+      {
+        userId: user.id,
+        url: audioUrl,
+        mediaType: 'audio',
+        fieldName: 'audioUrl',
+      },
+    ]);
+
     const response = await fetch(`${baseUrl}/api/music/add`, {
       method: 'POST',
       headers: {
@@ -91,6 +93,6 @@ test('POST /api/music/add создаёт трек без обложки', async 
     assert.equal(body.track.audioUrl, audioUrl);
     assert.equal(body.track.coverUrl, null);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });

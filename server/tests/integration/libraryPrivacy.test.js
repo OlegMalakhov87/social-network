@@ -59,24 +59,28 @@ const signToken = async (user) => {
 };
 
 test('POST /usermusiclibrary/:trackId/add → 404 для чужого приватного трека', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const track = await Music.create({
-    uploadedBy: owner.id,
-    title: 'private track',
-    artist: 'artist',
-    duration: 60,
-    size: 2048,
-    audioUrl: '/uploads/music/tracks/test.mp3',
-    coverUrl: null,
-    category: 'other',
-    isPublic: false,
-    playsCount: 0,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let track;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    track = await Music.create({
+      uploadedBy: owner.id,
+      title: 'private track',
+      artist: 'artist',
+      duration: 60,
+      size: 2048,
+      audioUrl: '/uploads/music/tracks/test.mp3',
+      coverUrl: null,
+      category: 'other',
+      isPublic: false,
+      playsCount: 0,
+    });
+
     const response = await fetch(
       `${baseUrl}/api/usermusiclibrary/${track.id}/add`,
       {
@@ -92,31 +96,35 @@ test('POST /usermusiclibrary/:trackId/add → 404 для чужого прива
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await track.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await track?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /usermusiclibrary/:trackId/add → 201 для публичного трека', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const track = await Music.create({
-    uploadedBy: owner.id,
-    title: 'public track',
-    artist: 'artist',
-    duration: 60,
-    size: 2048,
-    audioUrl: '/uploads/music/tracks/test.mp3',
-    coverUrl: null,
-    category: 'other',
-    isPublic: true,
-    playsCount: 0,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let track;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    track = await Music.create({
+      uploadedBy: owner.id,
+      title: 'public track',
+      artist: 'artist',
+      duration: 60,
+      size: 2048,
+      audioUrl: '/uploads/music/tracks/test.mp3',
+      coverUrl: null,
+      category: 'other',
+      isPublic: true,
+      playsCount: 0,
+    });
+
     const response = await fetch(
       `${baseUrl}/api/usermusiclibrary/${track.id}/add`,
       {
@@ -134,31 +142,35 @@ test('POST /usermusiclibrary/:trackId/add → 201 для публичного т
       `Ожидалось 201, получено ${response.status}: ${JSON.stringify(await response.json())}`
     );
   } finally {
-    await track.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await track?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /uservideolibrary/:videoId/add  → 404 для чужого приватного видео', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const video = await Video.create({
-    uploadedBy: owner.id,
-    title: 'test video',
-    duration: 60,
-    size: 2048,
-    videoUrl: '/uploads/videos/video/test.mp4',
-    thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
-    previewUrl: '/uploads/videos/previews/test.mp4',
-    category: 'other',
-    isPublic: false,
-    viewsCount: 0,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let video;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    video = await Video.create({
+      uploadedBy: owner.id,
+      title: 'test video',
+      duration: 60,
+      size: 2048,
+      videoUrl: '/uploads/videos/video/test.mp4',
+      thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
+      previewUrl: '/uploads/videos/previews/test.mp4',
+      category: 'other',
+      isPublic: false,
+      viewsCount: 0,
+    });
+
     const response = await fetch(
       `${baseUrl}/api/uservideolibrary/${video.id}/add`,
       {
@@ -174,31 +186,35 @@ test('POST /uservideolibrary/:videoId/add  → 404 для чужого прив�
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await video.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await video?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /uservideolibrary/:videoId/add → 201 для публичного видео', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const video = await Video.create({
-    uploadedBy: owner.id,
-    title: 'test video',
-    duration: 60,
-    size: 2048,
-    videoUrl: '/uploads/videos/video/test.mp4',
-    thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
-    previewUrl: '/uploads/videos/previews/test.mp4',
-    category: 'other',
-    isPublic: true,
-    viewsCount: 0,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let video;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    video = await Video.create({
+      uploadedBy: owner.id,
+      title: 'test video',
+      duration: 60,
+      size: 2048,
+      videoUrl: '/uploads/videos/video/test.mp4',
+      thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
+      previewUrl: '/uploads/videos/previews/test.mp4',
+      category: 'other',
+      isPublic: true,
+      viewsCount: 0,
+    });
+
     const response = await fetch(
       `${baseUrl}/api/uservideolibrary/${video.id}/add`,
       {
@@ -216,8 +232,8 @@ test('POST /uservideolibrary/:videoId/add → 201 для публичного в
       `Ожидалось 201, получено ${response.status}: ${JSON.stringify(await response.json())}`
     );
   } finally {
-    await video.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await video?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });

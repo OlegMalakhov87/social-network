@@ -59,18 +59,22 @@ const signToken = async (user) => {
 };
 
 test('POST /likes/:targetType/:targetId/add → 404 для чужого приватного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'private post',
-    type: 'text',
-    isPublic: false,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'private post',
+      type: 'text',
+      isPublic: false,
+    });
+
     const response = await fetch(`${baseUrl}/api/likes/posts/${post.id}/add`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -79,31 +83,36 @@ test('POST /likes/:targetType/:targetId/add → 404 для чужого прив
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /likes/:targetType/:targetId/add → 404 для комментария к чужому приватному посту', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'private post',
-    type: 'text',
-    isPublic: false,
-  });
-  const comment = await Comment.create({
-    userId: owner.id,
-    targetType: 'Post',
-    targetId: post.id,
-    text: 'private comment',
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
+  let comment;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'private post',
+      type: 'text',
+      isPublic: false,
+    });
+    comment = await Comment.create({
+      userId: owner.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'private comment',
+    });
+
     const response = await fetch(
       `${baseUrl}/api/likes/comments/${comment.id}/add`,
       {
@@ -113,30 +122,35 @@ test('POST /likes/:targetType/:targetId/add → 404 для комментари�
     );
     assert.equal(response.status, 404);
   } finally {
-    await comment.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await comment?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /likes/:targetType/:targetId/add → 404 для чужого сообщения', async () => {
-  const sender = await createUser('sender');
-  const receiver = await createUser('receiver');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const msg = await Message.create({
-    senderId: sender.id,
-    receiverId: receiver.id,
-    content: 'private message',
-    isRead: false,
-    isEdited: false,
-    deletedBySender: false,
-    deletedByReceiver: false,
-  });
+  let sender;
+  let receiver;
+  let stranger;
+  let token;
+  let msg;
 
   try {
+    sender = await createUser('sender');
+    receiver = await createUser('receiver');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    msg = await Message.create({
+      senderId: sender.id,
+      receiverId: receiver.id,
+      content: 'private message',
+      isRead: false,
+      isEdited: false,
+      deletedBySender: false,
+      deletedByReceiver: false,
+    });
+
     const response = await fetch(
       `${baseUrl}/api/likes/messages/${msg.id}/add`,
       {
@@ -146,34 +160,38 @@ test('POST /likes/:targetType/:targetId/add → 404 для чужого сооб
     );
     assert.equal(response.status, 404);
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
-    await stranger.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('POST /:targetType/:targetId/add → 201 для публичного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'public post',
-    type: 'text',
-    isPublic: true,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'public post',
+      type: 'text',
+      isPublic: true,
+    });
+
     const response = await fetch(`${baseUrl}/api/likes/posts/${post.id}/add`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(response.status, 201);
   } finally {
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });

@@ -59,16 +59,20 @@ after(async () => {
 });
 
 test('GET /posts/:id/shared → 200 для своего поста', async () => {
-  const owner = await createUser('owner');
-  const token = await signToken(owner);
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'private to me',
-    type: 'text',
-    isPublic: false,
-  });
+  let owner;
+  let token;
+  let post;
 
   try {
+    owner = await createUser('owner');
+    token = await signToken(owner);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'private to me',
+      type: 'text',
+      isPublic: false,
+    });
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/shared`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -76,47 +80,56 @@ test('GET /posts/:id/shared → 200 для своего поста', async () =>
     const body = await response.json();
     assert.equal(body.post.id, post.id);
   } finally {
-    await post.destroy();
-    await owner.destroy();
+    await post?.destroy();
+    await owner?.destroy();
   }
 });
 
 test('GET /posts/:id/shared → 200 для чужого публичного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'public',
-    type: 'text',
-    isPublic: true,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'public',
+      type: 'text',
+      isPublic: true,
+    });
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/shared`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(response.status, 200);
   } finally {
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('GET /posts/:id/shared → 404 для чужого приватного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'secret',
-    type: 'text',
-    isPublic: false,
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'secret',
+      type: 'text',
+      isPublic: false,
+    });
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/shared`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -124,37 +137,43 @@ test('GET /posts/:id/shared → 404 для чужого приватного п�
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('GET /posts/:id/shared → 200 для чужого приватного поста, если автор — друг', async () => {
-  const owner = await createUser('owner');
-  const friend = await createUser('friend');
-  const token = await signToken(friend);
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'for friends only',
-    type: 'text',
-    isPublic: false,
-  });
-  const friendship = await Friend.create({
-    userId: owner.id,
-    friendId: friend.id,
-    status: 'accepted',
-  });
+  let owner;
+  let friend;
+  let token;
+  let post;
+  let friendship;
 
   try {
+    owner = await createUser('owner');
+    friend = await createUser('friend');
+    token = await signToken(friend);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'for friends only',
+      type: 'text',
+      isPublic: false,
+    });
+    friendship = await Friend.create({
+      userId: owner.id,
+      friendId: friend.id,
+      status: 'accepted',
+    });
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/shared`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     assert.equal(response.status, 200);
   } finally {
-    await friendship.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await friend.destroy();
+    await friendship?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await friend?.destroy();
   }
 });

@@ -45,27 +45,31 @@ after(async () => {
 });
 
 test('changePassword отзывает все сессии, кроме текущей', async () => {
-  // 1. Создаем пользователя
-  const user = await User.create({
-    name: `test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('old-password', 4),
-  });
-
-  // 2. Создаем 3 сессии (имитация 3-х устройств)
-  const session1 = await refreshSessionService.create(user.id);
-  const session2 = await refreshSessionService.create(user.id);
-  const session3 = await refreshSessionService.create(user.id);
-
-  // 3. Делаем токен для ПЕРВОЙ сессии
-  const token1 = jwt.sign(
-    { id: user.id, sid: session1.sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  let user;
+  let session1;
+  let session2;
+  let session3;
+  let token1;
 
   try {
-    // 4. Меняем пароль с первого устройства
+    // Создаёт пользователя.
+    user = await User.create({
+      name: `test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('old-password', 4),
+    });
+    // Создаёт три сессии, как три устройства.
+    session1 = await refreshSessionService.create(user.id);
+    session2 = await refreshSessionService.create(user.id);
+    session3 = await refreshSessionService.create(user.id);
+    // Выдаёт токен первой сессии.
+    token1 = jwt.sign(
+      { id: user.id, sid: session1.sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
+    // Меняет пароль с первого устройства.
     const response = await fetch(`${baseUrl}/api/profile/change-password`, {
       method: 'PATCH',
       headers: {
@@ -80,7 +84,7 @@ test('changePassword отзывает все сессии, кроме текущ
 
     assert.equal(response.status, 200);
 
-    // 5. Проверяем БД: первая сессия жива, вторая и третья удалены
+    // Оставляет первую сессию и удаляет вторую и третью.
     const s1 = await RefreshSession.findByPk(session1.sessionId);
     const s2 = await RefreshSession.findByPk(session2.sessionId);
     const s3 = await RefreshSession.findByPk(session3.sessionId);
@@ -89,7 +93,7 @@ test('changePassword отзывает все сессии, кроме текущ
     assert.equal(s2, null, 'Вторая сессия должна быть удалена');
     assert.equal(s3, null, 'Третья сессия должна быть удалена');
 
-    // 6. Проверяем, что старая сессия теперь не может ходить в API
+    // Запрещает доступ со второй, уже удалённой сессии.
     const token2 = jwt.sign(
       { id: user.id, sid: session2.sessionId },
       process.env.JWT_SECRET,
@@ -100,30 +104,33 @@ test('changePassword отзывает все сессии, кроме текущ
       headers: { Authorization: `Bearer ${token2}` },
     });
 
-    // Middleware должен отбить запрос (сессия-то удалена)
+    // Запрос получает отказ, потому что сессия удалена.
     assert.equal(meResponse.status, 401);
     const meBody = await meResponse.json();
     assert.equal(meBody.code, 'SESSION_REVOKED');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('PATCH /api/profile/change-password → 400 для пароля > 72 байт', async () => {
-  const user = await User.create({
-    name: `pw-test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('old-password', 4),
-  });
-
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  let user;
+  let sessionId;
+  let token;
 
   try {
+    user = await User.create({
+      name: `pw-test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('old-password', 4),
+    });
+    ({ sessionId } = await refreshSessionService.create(user.id));
+    token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
     const response = await fetch(`${baseUrl}/api/profile/change-password`, {
       method: 'PATCH',
       headers: {
@@ -138,25 +145,28 @@ test('PATCH /api/profile/change-password → 400 для пароля > 72 бай
 
     assert.equal(response.status, 400);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('PATCH /api/profile/change-password → 200 для пароля ровно 72 байта', async () => {
-  const user = await User.create({
-    name: `pw-test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('old-password', 4),
-  });
-
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  let user;
+  let sessionId;
+  let token;
 
   try {
+    user = await User.create({
+      name: `pw-test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('old-password', 4),
+    });
+    ({ sessionId } = await refreshSessionService.create(user.id));
+    token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
     const response = await fetch(`${baseUrl}/api/profile/change-password`, {
       method: 'PATCH',
       headers: {
@@ -171,6 +181,6 @@ test('PATCH /api/profile/change-password → 200 для пароля ровно 
 
     assert.equal(response.status, 200);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });

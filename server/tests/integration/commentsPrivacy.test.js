@@ -59,24 +59,29 @@ const signToken = async (user) => {
 };
 
 test('GET /comments/posts/:id → 200 для публичного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'public post',
-    type: 'text',
-    isPublic: true,
-  });
-  const comment = await Comment.create({
-    userId: owner.id,
-    targetType: 'Post',
-    targetId: post.id,
-    text: 'comment',
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
+  let comment;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'public post',
+      type: 'text',
+      isPublic: true,
+    });
+    comment = await Comment.create({
+      userId: owner.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'comment',
+    });
+
     const response = await fetch(
       `${baseUrl}/api/comments/posts/${post.id}?page=1&limit=30`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -85,32 +90,37 @@ test('GET /comments/posts/:id → 200 для публичного поста', a
     const body = await response.json();
     assert.equal(body.comments[0].text, 'comment');
   } finally {
-    await comment.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await comment?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('GET /comments/posts/:id → 404 для чужого приватного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'private post',
-    type: 'text',
-    isPublic: false,
-  });
-  const comment = await Comment.create({
-    userId: owner.id,
-    targetType: 'Post',
-    targetId: post.id,
-    text: 'secret comment',
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
+  let comment;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'private post',
+      type: 'text',
+      isPublic: false,
+    });
+    comment = await Comment.create({
+      userId: owner.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'secret comment',
+    });
+
     const response = await fetch(
       `${baseUrl}/api/comments/posts/${post.id}?page=1&limit=30`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -119,32 +129,37 @@ test('GET /comments/posts/:id → 404 для чужого приватного �
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await comment.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await comment?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('GET /comments/:id/shared → 200 для комментария публичного поста', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'public post',
-    type: 'text',
-    isPublic: true,
-  });
-  const comment = await Comment.create({
-    userId: owner.id,
-    targetType: 'Post',
-    targetId: post.id,
-    text: 'comment',
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
+  let comment;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'public post',
+      type: 'text',
+      isPublic: true,
+    });
+    comment = await Comment.create({
+      userId: owner.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'comment',
+    });
+
     const response = await fetch(
       `${baseUrl}/api/comments/${comment.id}/shared`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -153,32 +168,37 @@ test('GET /comments/:id/shared → 200 для комментария публи�
     const body = await response.json();
     assert.equal(body.comment.text, 'comment');
   } finally {
-    await comment.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await comment?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });
 
 test('GET /comments/:id/shared → 404 для комментария к приватному посту', async () => {
-  const owner = await createUser('owner');
-  const stranger = await createUser('stranger');
-  const token = await signToken(stranger);
-
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'private post',
-    type: 'text',
-    isPublic: false,
-  });
-  const comment = await Comment.create({
-    userId: owner.id,
-    targetType: 'Post',
-    targetId: post.id,
-    text: 'secret comment',
-  });
+  let owner;
+  let stranger;
+  let token;
+  let post;
+  let comment;
 
   try {
+    owner = await createUser('owner');
+    stranger = await createUser('stranger');
+    token = await signToken(stranger);
+    post = await Post.create({
+      userId: owner.id,
+      text: 'private post',
+      type: 'text',
+      isPublic: false,
+    });
+    comment = await Comment.create({
+      userId: owner.id,
+      targetType: 'Post',
+      targetId: post.id,
+      text: 'secret comment',
+    });
+
     const response = await fetch(
       `${baseUrl}/api/comments/${comment.id}/shared`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -187,9 +207,9 @@ test('GET /comments/:id/shared → 404 для комментария к прив
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await comment.destroy();
-    await post.destroy();
-    await owner.destroy();
-    await stranger.destroy();
+    await comment?.destroy();
+    await post?.destroy();
+    await owner?.destroy();
+    await stranger?.destroy();
   }
 });

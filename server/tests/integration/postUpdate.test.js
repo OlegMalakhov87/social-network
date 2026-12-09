@@ -45,34 +45,47 @@ after(async () => {
 });
 
 const setup = async () => {
-  const user = await User.create({
-    name: `post-update-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let user;
+  let post;
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  try {
+    user = await User.create({
+      name: `post-update-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const post = await Post.create({
-    userId: user.id,
-    text: 'original text',
-    type: 'text',
-    isPublic: true,
-    isEdited: false,
-  });
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
-  return { user, token, post };
+    post = await Post.create({
+      userId: user.id,
+      text: 'original text',
+      type: 'text',
+      isPublic: true,
+      isEdited: false,
+    });
+
+    return { user, token, post };
+  } catch (error) {
+    await post?.destroy();
+    await user?.destroy();
+    throw error;
+  }
 };
 
 test('PUT /posts/:id/update не ставит isEdited, если ничего не изменилось', async () => {
-  const { user, token, post } = await setup();
+  let user;
+  let token;
+  let post;
 
   try {
+    ({ user, token, post } = await setup());
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/update`, {
       method: 'PUT',
       headers: {
@@ -90,15 +103,19 @@ test('PUT /posts/:id/update не ставит isEdited, если ничего н
     const body = await response.json();
     assert.equal(body.post.isEdited, false, 'isEdited должен остаться false');
   } finally {
-    await post.destroy();
-    await user.destroy();
+    await post?.destroy();
+    await user?.destroy();
   }
 });
 
 test('PUT /posts/:id/update ставит isEdited при реальном изменении', async () => {
-  const { user, token, post } = await setup();
+  let user;
+  let token;
+  let post;
 
   try {
+    ({ user, token, post } = await setup());
+
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/update`, {
       method: 'PUT',
       headers: {
@@ -116,19 +133,22 @@ test('PUT /posts/:id/update ставит isEdited при реальном изм
     const body = await response.json();
     assert.equal(body.post.isEdited, true);
   } finally {
-    await post.destroy();
-    await user.destroy();
+    await post?.destroy();
+    await user?.destroy();
   }
 });
 
 test('PUT /posts/:id/update не сбрасывает isEdited=false→true→false', async () => {
-  const { user, token, post } = await setup();
-
-  // Сначала реально редактируем
-  await post.update({ text: 'edited once', isEdited: true });
+  let user;
+  let token;
+  let post;
 
   try {
-    // Потом отправляем без изменений
+    ({ user, token, post } = await setup());
+    // Сначала сохраняет настоящую правку.
+    await post.update({ text: 'edited once', isEdited: true });
+
+    // Затем отправляет тот же текст без новой правки.
     const response = await fetch(`${baseUrl}/api/posts/${post.id}/update`, {
       method: 'PUT',
       headers: {
@@ -150,7 +170,7 @@ test('PUT /posts/:id/update не сбрасывает isEdited=false→true→fa
       'isEdited должен остаться true — пост уже был отредактирован'
     );
   } finally {
-    await post.destroy();
-    await user.destroy();
+    await post?.destroy();
+    await user?.destroy();
   }
 });

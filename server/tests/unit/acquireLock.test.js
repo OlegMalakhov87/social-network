@@ -13,7 +13,6 @@ if (
 }
 
 before(async () => {
-  // Убедимся, что Redis доступен.
   await redis.ping();
 });
 
@@ -28,49 +27,71 @@ after(async () => {
 });
 
 test('acquireLock возвращает release для первого вызова', async () => {
-  const release = await acquireLock('test-lock-key', 60);
-  assert.ok(typeof release === 'function');
+  let release;
 
-  const value = await redis.get('test-lock-key');
-  assert.ok(value, 'Ключ должен быть установлен');
+  try {
+    release = await acquireLock('test-lock-key', 60);
+    assert.ok(typeof release === 'function');
 
-  await release();
+    const value = await redis.get('test-lock-key');
+    assert.ok(value, 'Ключ должен быть установлен');
 
-  const afterRelease = await redis.get('test-lock-key');
-  assert.equal(afterRelease, null, 'Ключ должен быть удалён');
+    await release();
+    release = null;
+
+    const afterRelease = await redis.get('test-lock-key');
+    assert.equal(afterRelease, null, 'Ключ должен быть удалён');
+  } finally {
+    if (release) await release();
+  }
 });
 
 test('acquireLock возвращает null, если лок уже занят', async () => {
-  const release = await acquireLock('test-lock-key', 60);
-  assert.ok(release);
+  let release;
 
-  const second = await acquireLock('test-lock-key', 60);
-  assert.equal(second, null, 'Второй вызов должен вернуть null');
+  try {
+    release = await acquireLock('test-lock-key', 60);
+    assert.ok(release);
 
-  await release();
+    const second = await acquireLock('test-lock-key', 60);
+    assert.equal(second, null, 'Второй вызов должен вернуть null');
+  } finally {
+    if (release) await release();
+  }
 });
 
 test('release не удаляет чужой лок (проверка через value)', async () => {
-  const release = await acquireLock('test-lock-key', 60);
+  let release;
+  let foreignRelease;
 
-  // Имитируем ситуацию: TTL истёк, другой инстанс взял лок.
-  await redis.del('test-lock-key');
-  const foreignRelease = await acquireLock('test-lock-key', 60);
+  try {
+    release = await acquireLock('test-lock-key', 60);
 
-  // Первый release не должен снести чужой лок.
-  await release();
+    // Имитирует истечение TTL: другой экземпляр захватывает лок.
+    await redis.del('test-lock-key');
+    foreignRelease = await acquireLock('test-lock-key', 60);
 
-  const stillOwned = await redis.get('test-lock-key');
-  assert.ok(stillOwned, 'Лок должен остаться за вторым инстансом');
+    // Первый release не удаляет чужой лок.
+    await release();
+    release = null;
 
-  await foreignRelease();
+    const stillOwned = await redis.get('test-lock-key');
+    assert.ok(stillOwned, 'Лок должен остаться за вторым инстансом');
+  } finally {
+    if (release) await release();
+    if (foreignRelease) await foreignRelease();
+  }
 });
 
 test('acquireLock устанавливает TTL', async () => {
-  const release = await acquireLock('test-lock-key', 5);
+  let release;
 
-  const ttl = await redis.ttl('test-lock-key');
-  assert.ok(ttl > 0 && ttl <= 5, `TTL должен быть ~5 секунд, получено ${ttl}`);
+  try {
+    release = await acquireLock('test-lock-key', 5);
 
-  await release();
+    const ttl = await redis.ttl('test-lock-key');
+    assert.ok(ttl > 0 && ttl <= 5, `TTL должен быть ~5 секунд, получено ${ttl}`);
+  } finally {
+    if (release) await release();
+  }
 });

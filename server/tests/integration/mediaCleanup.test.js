@@ -20,26 +20,28 @@ after(async () => {
 });
 
 test('collectUsedFiles пропускает нераспознанные URL и считает их', async () => {
-  const user = await User.create({
-    name: `cleanup-test-${randomUUID()}`,
-    email: `test-${randomUUID().replaceAll('-', '')}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
-
-  const track = await Music.create({
-    uploadedBy: user.id,
-    title: 'cleanup test',
-    artist: 'test',
-    size: 2048,
-    duration: 60,
-    audioUrl: `/uploads/music/tracks/valid-${randomUUID()}.mp3`,
-    coverUrl: 'https://external.example.com/cover.jpg',
-    category: 'other',
-    isPublic: true,
-    playsCount: 0,
-  });
+  let user;
+  let track;
 
   try {
+    user = await User.create({
+      name: `cleanup-test-${randomUUID()}`,
+      email: `test-${randomUUID().replaceAll('-', '')}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+    track = await Music.create({
+      uploadedBy: user.id,
+      title: 'cleanup test',
+      artist: 'test',
+      size: 2048,
+      duration: 60,
+      audioUrl: `/uploads/music/tracks/valid-${randomUUID()}.mp3`,
+      coverUrl: 'https://external.example.com/cover.jpg',
+      category: 'other',
+      isPublic: true,
+      playsCount: 0,
+    });
+
     const { usedFiles, unparsed } =
       await mediaCleanupService.collectUsedFiles();
 
@@ -51,7 +53,7 @@ test('collectUsedFiles пропускает нераспознанные URL и 
       'Валидный URL должен попасть в usedFiles'
     );
   } finally {
-    await track.destroy();
-    await user.destroy();
+    await track?.destroy();
+    await user?.destroy();
   }
 });

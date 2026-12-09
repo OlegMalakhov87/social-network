@@ -79,7 +79,7 @@ describe('AppWebSocket', () => {
 
     useSelector.mockImplementation((selector) => selector({ auth: { token } }));
 
-    // Восстанавливаем реализации моков перед каждым тестом.
+    // Восстанавливает реализации моков перед каждым тестом.
     refreshWebSocketAccess.mockImplementation(() => ({
       type: 'test/wsRefresh',
     }));

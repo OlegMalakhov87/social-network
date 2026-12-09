@@ -35,13 +35,15 @@ const createUser = async (name) => {
 };
 
 test('Комментарии новости доступны пользователю без дружбы с автором', async () => {
-  const author = await createUser('news-author');
-  const reader = await createUser('news-reader');
-
+  let author;
+  let reader;
   let news;
   let comment;
 
   try {
+    author = await createUser('news-author');
+    reader = await createUser('news-reader');
+
     news = await News.create({
       uploadedBy: author.id,
       title: 'Тестовая новость',
@@ -78,19 +80,21 @@ test('Комментарии новости доступны пользоват�
     if (comment) await comment.destroy();
     if (news) await news.destroy();
 
-    await reader.destroy();
-    await author.destroy();
+    await reader?.destroy();
+    await author?.destroy();
   }
 });
 
 test('Приватность поста по-прежнему защищает его комментарии', async () => {
-  const author = await createUser('post-author');
-  const stranger = await createUser('post-stranger');
-
+  let author;
+  let stranger;
   let post;
   let comment;
 
   try {
+    author = await createUser('post-author');
+    stranger = await createUser('post-stranger');
+
     post = await Post.create({
       userId: author.id,
       text: 'Приватный пост',
@@ -105,7 +109,7 @@ test('Приватность поста по-прежнему защищает �
       text: 'Комментарий приватного поста',
     });
 
-    // Автор может читать комментарий собственного поста.
+    // Автор читает комментарий собственного поста.
     const ownResult = await commentService.getCommentById(
       comment.id,
       author.id
@@ -113,7 +117,7 @@ test('Приватность поста по-прежнему защищает �
 
     assert.equal(ownResult.comment.id, comment.id);
 
-    // Посторонний пользователь не может его прочитать.
+    // Посторонний пользователь не читает этот комментарий.
     await assert.rejects(
       () => commentService.getCommentById(comment.id, stranger.id),
       (error) => error.statusCode === 404
@@ -129,7 +133,7 @@ test('Приватность поста по-прежнему защищает �
       (error) => error.statusCode === 404
     );
 
-    // После публикации поста комментарий становится доступен.
+    // После публикации поста комментарий становится доступным.
     await post.update({ isPublic: true });
 
     const publicResult = await commentService.getCommentById(
@@ -142,7 +146,7 @@ test('Приватность поста по-прежнему защищает �
     if (comment) await comment.destroy();
     if (post) await post.destroy();
 
-    await stranger.destroy();
-    await author.destroy();
+    await stranger?.destroy();
+    await author?.destroy();
   }
 });

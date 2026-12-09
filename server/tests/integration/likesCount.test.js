@@ -7,6 +7,7 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
+const { destroyRecords, runCleanup } = require('../helpers/cleanup');
 const {
   sequelize,
   Like,
@@ -66,22 +67,30 @@ const signToken = async (user) => {
 };
 
 test('GET /posts/:userId возвращает точный likesCount и isLiked без массива', async () => {
-  const owner = await createUser('owner');
-  const viewer = await createUser('viewer');
-  const token = await signToken(viewer);
+  let owner;
+  let viewer;
+  let likers = [];
+  let post;
+  let likes = [];
+  let viewerLike;
 
-  const likers = await Promise.all(
-    Array.from({ length: 5 }, () => createUser('liker'))
-  );
+  try {
+    owner = await createUser('owner');
+    viewer = await createUser('viewer');
+    const token = await signToken(viewer);
 
-  const post = await Post.create({
-    userId: owner.id,
-    text: 'test post',
-    type: 'text',
-    isPublic: true,
-  });
+    likers = await Promise.all(
+      Array.from({ length: 5 }, () => createUser('liker'))
+    );
 
-  const likes = await Promise.all(
+    post = await Post.create({
+      userId: owner.id,
+      text: 'test post',
+      type: 'text',
+      isPublic: true,
+    });
+
+    likes = await Promise.all(
     likers.map((liker) =>
       Like.create({
         userId: liker.id,
@@ -91,13 +100,12 @@ test('GET /posts/:userId возвращает точный likesCount и isLiked
     )
   );
 
-  const viewerLike = await Like.create({
-    userId: viewer.id,
-    targetType: 'Post',
-    targetId: post.id,
-  });
+    viewerLike = await Like.create({
+      userId: viewer.id,
+      targetType: 'Post',
+      targetId: post.id,
+    });
 
-  try {
     const response = await fetch(
       `${baseUrl}/api/posts/${owner.id}?page=1&limit=30`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -112,20 +120,25 @@ test('GET /posts/:userId возвращает точный likesCount и isLiked
     assert.equal(found.isLiked, true, 'viewer лайкнул');
     assert.equal(found.likes, undefined, 'Массив likes не возвращается');
   } finally {
-    await viewerLike.destroy();
-    for (const l of likes) await l.destroy();
-    await post.destroy();
-    for (const liker of likers) await liker.destroy();
-    await viewer.destroy();
-    await owner.destroy();
+    await runCleanup([
+      () => destroyRecords([viewerLike, ...likes]),
+      () => destroyRecords([post, ...likers, viewer, owner]),
+    ]);
   }
 });
 
 test('GET /uservideolibrary возвращает likesCount для видео в библиотеке', async () => {
-  const user = await createUser('lib');
-  const token = await signToken(user);
+  let user;
+  let video;
+  let library;
+  let likers = [];
+  let likes = [];
 
-  const video = await Video.create({
+  try {
+    user = await createUser('lib');
+    const token = await signToken(user);
+
+    video = await Video.create({
     uploadedBy: user.id,
     title: 'test video',
     duration: 60,
@@ -138,18 +151,18 @@ test('GET /uservideolibrary возвращает likesCount для видео в
     viewsCount: 0,
   });
 
-  const library = await UserVideoLibrary.create({
-    userId: user.id,
-    videoId: video.id,
-    isFavorite: false,
-    viewsCount: 0,
-  });
+    library = await UserVideoLibrary.create({
+      userId: user.id,
+      videoId: video.id,
+      isFavorite: false,
+      viewsCount: 0,
+    });
 
-  const likers = await Promise.all(
-    Array.from({ length: 3 }, () => createUser('vliker'))
-  );
+    likers = await Promise.all(
+      Array.from({ length: 3 }, () => createUser('vliker'))
+    );
 
-  const likes = await Promise.all(
+    likes = await Promise.all(
     likers.map((liker) =>
       Like.create({
         userId: liker.id,
@@ -159,7 +172,6 @@ test('GET /uservideolibrary возвращает likesCount для видео в
     )
   );
 
-  try {
     const response = await fetch(
       `${baseUrl}/api/uservideolibrary?page=1&limit=30&sortKey=dateDesc`,
       { headers: { Authorization: `Bearer ${token}` } }
@@ -174,10 +186,10 @@ test('GET /uservideolibrary возвращает likesCount для видео в
     assert.equal(found.isLiked, false, 'Пользователь не лайкал');
     assert.equal(found.likes, undefined, 'Массив likes не возвращается');
   } finally {
-    for (const l of likes) await l.destroy();
-    for (const liker of likers) await liker.destroy();
-    await library.destroy();
-    await video.destroy();
-    await user.destroy();
+    await runCleanup([
+      () => destroyRecords(likes),
+      () => destroyRecords(likers),
+      () => destroyRecords([library, video, user]),
+    ]);
   }
 });

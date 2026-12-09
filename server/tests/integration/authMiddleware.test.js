@@ -58,9 +58,11 @@ const createSession = (userId, expiresAt, transaction) =>
   );
 
 test('активная серверная сессия разрешает доступ', async () => {
-  const transaction = await sequelize.transaction();
+  let transaction;
 
   try {
+    transaction = await sequelize.transaction();
+
     const user = await User.create(
       {
         name: 'Auth Middleware Test',
@@ -95,7 +97,7 @@ test('активная серверная сессия разрешает дос
       });
     }
   } catch (error) {
-    if (!transaction.finished) {
+    if (transaction && !transaction.finished) {
       await transaction.rollback();
     }
 

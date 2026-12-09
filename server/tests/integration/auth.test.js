@@ -139,17 +139,19 @@ test('GET /api/auth/me отклоняет недействительный JWT',
 });
 
 test('GET /api/auth/me возвращает текущего пользователя', async () => {
-  const uniqueId = randomUUID();
-
-  const user = await User.create({
-    name: `auth-test-${uniqueId}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
-
-  const { sessionId } = await refreshSessionService.create(user.id);
+  let uniqueId;
+  let user;
+  let sessionId;
 
   try {
+    uniqueId = randomUUID();
+    user = await User.create({
+      name: `auth-test-${uniqueId}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+    ({ sessionId } = await refreshSessionService.create(user.id));
+
     const token = jwt.sign(
       {
         id: user.id,
@@ -174,7 +176,7 @@ test('GET /api/auth/me возвращает текущего пользоват�
     assert.equal(Object.hasOwn(body.user, 'passwordHash'), false);
     assert.equal(Object.hasOwn(body.user, 'isSystem'), false);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
@@ -204,13 +206,16 @@ test('GET /api/auth/me возвращает 404, если пользовател
 });
 
 test('POST /api/auth/register успешно регистрирует пользователя', async () => {
-  const uniqueId = randomUUID();
-  const email = createTestEmail();
-  const password = 'test-password-123';
-
+  let uniqueId;
+  let email;
+  let password;
   let createdUser;
 
   try {
+    uniqueId = randomUUID();
+    email = createTestEmail();
+    password = 'test-password-123';
+
     const response = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: {
@@ -273,12 +278,14 @@ test('POST /api/auth/register успешно регистрирует польз
 });
 
 test('POST /api/auth/register отклоняет повторную регистрацию с существующим email', async () => {
-  const uniqueId = randomUUID();
-  const email = createTestEmail();
-
+  let uniqueId;
+  let email;
   let createdUser;
 
   try {
+    uniqueId = randomUUID();
+    email = createTestEmail();
+
     const firstResponse = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: {
@@ -442,17 +449,20 @@ test('POST /api/auth/register отклоняет некорректные дан
 });
 
 test('POST /api/auth/login успешно авторизует пользователя', async () => {
-  const email = createTestEmail();
-  const password = 'test-password-123';
-
-  const user = await User.create({
-    name: 'Login Test User',
-    email,
-    passwordHash: await bcrypt.hash(password, 4),
-    gender: 'male',
-  });
+  let email;
+  let password;
+  let user;
 
   try {
+    email = createTestEmail();
+    password = 'test-password-123';
+    user = await User.create({
+      name: 'Login Test User',
+      email,
+      passwordHash: await bcrypt.hash(password, 4),
+      gender: 'male',
+    });
+
     const response = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -489,7 +499,7 @@ test('POST /api/auth/login успешно авторизует пользова�
 
     assert.equal(sessionsCount, 1);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
@@ -515,16 +525,18 @@ test('POST /api/auth/login отклоняет несуществующий email
 });
 
 test('POST /api/auth/login отклоняет неправильный пароль', async () => {
-  const email = createTestEmail();
-
-  const user = await User.create({
-    name: 'Login Test User',
-    email,
-    passwordHash: await bcrypt.hash('correct-password-123', 4),
-    gender: 'male',
-  });
+  let email;
+  let user;
 
   try {
+    email = createTestEmail();
+    user = await User.create({
+      name: 'Login Test User',
+      email,
+      passwordHash: await bcrypt.hash('correct-password-123', 4),
+      gender: 'male',
+    });
+
     const response = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -551,22 +563,24 @@ test('POST /api/auth/login отклоняет неправильный паро�
       0
     );
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /api/auth/login запрещает вход системному пользователю', async () => {
-  const email = createTestEmail();
-
-  const user = await User.create({
-    name: 'System Test User',
-    email,
-    passwordHash: await bcrypt.hash('test-password-123', 4),
-    gender: 'male',
-    isSystem: true,
-  });
+  let email;
+  let user;
 
   try {
+    email = createTestEmail();
+    user = await User.create({
+      name: 'System Test User',
+      email,
+      passwordHash: await bcrypt.hash('test-password-123', 4),
+      gender: 'male',
+      isSystem: true,
+    });
+
     const response = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -585,7 +599,7 @@ test('POST /api/auth/login запрещает вход системному по
     assert.equal(body.error, 'Доступ запрещен');
     assert.equal(Object.hasOwn(body, 'token'), false);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
@@ -757,19 +771,22 @@ test('POST /api/auth/refresh отклоняет недопустимый Origin'
 });
 
 test('повторное использование старой refresh cookie отзывает сессию', async () => {
-  const email = createTestEmail();
-  const password = 'test-password-123';
-
-  const user = await User.create({
-    name: 'Refresh Reuse Test',
-    email,
-    passwordHash: await bcrypt.hash(password, 4),
-    gender: 'male',
-  });
-
-  const origin = process.env.CLIENT_URL;
+  let email;
+  let password;
+  let user;
+  let origin;
 
   try {
+    email = createTestEmail();
+    password = 'test-password-123';
+    user = await User.create({
+      name: 'Refresh Reuse Test',
+      email,
+      passwordHash: await bcrypt.hash(password, 4),
+      gender: 'male',
+    });
+    origin = process.env.CLIENT_URL;
+
     const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -836,27 +853,30 @@ test('повторное использование старой refresh cookie 
 
     assert.equal(rejectedRefresh.status, 401);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /api/auth/login создаёт отдельную сессию при каждом входе', async () => {
-  const email = createTestEmail();
-  const password = 'test-password-123';
-
-  const user = await User.create({
-    name: 'Login Test User',
-    email,
-    passwordHash: await bcrypt.hash(password, 4),
-    gender: 'male',
-  });
-
-  const origin = process.env.CLIENT_URL;
-
-  const UUID_REGEX =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let email;
+  let password;
+  let user;
+  let origin;
+  let UUID_REGEX;
 
   try {
+    email = createTestEmail();
+    password = 'test-password-123';
+    user = await User.create({
+      name: 'Login Test User',
+      email,
+      passwordHash: await bcrypt.hash(password, 4),
+      gender: 'male',
+    });
+    origin = process.env.CLIENT_URL;
+    UUID_REGEX =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
     const firstResponse = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -895,7 +915,7 @@ test('POST /api/auth/login создаёт отдельную сессию при
 
     assert.notEqual(firstPayload.sid, secondPayload.sid);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
@@ -928,17 +948,20 @@ test('POST /api/auth/logout отклоняет некорректный sessionI
 });
 
 test('POST /api/auth/logout возвращает 409 при несовпадении сессий', async () => {
-  const email = createTestEmail();
-  const password = 'test-password-123';
-
-  const user = await User.create({
-    name: 'Session Conflict User',
-    email,
-    passwordHash: await bcrypt.hash(password, 4),
-    gender: 'male',
-  });
+  let email;
+  let password;
+  let user;
 
   try {
+    email = createTestEmail();
+    password = 'test-password-123';
+    user = await User.create({
+      name: 'Session Conflict User',
+      email,
+      passwordHash: await bcrypt.hash(password, 4),
+      gender: 'male',
+    });
+
     const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: {
@@ -990,6 +1013,6 @@ test('POST /api/auth/logout возвращает 409 при несовпаден
 
     assert.ok(sessionInDb, 'Исходная сессия не должна удаляться');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });

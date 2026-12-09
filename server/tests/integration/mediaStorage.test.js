@@ -28,10 +28,12 @@ const createStagingFile = async (extension) => {
 };
 
 test('publishGeneratedFile: preview для posts попадает в posts/previews', async () => {
-  const stagingPath = await createStagingFile('.mp4');
+  let stagingPath;
+  let published;
 
   try {
-    const published = await mediaStorageService.publishGeneratedFile(
+    stagingPath = await createStagingFile('.mp4');
+    published = await mediaStorageService.publishGeneratedFile(
       stagingPath,
       'preview',
       'posts'
@@ -42,19 +44,19 @@ test('publishGeneratedFile: preview для posts попадает в posts/previ
       published.startsWith(expectedDir),
       `Ожидался путь в ${expectedDir}, получено: ${published}`
     );
-
-    await fs.unlink(published);
-  } catch (error) {
-    await fs.unlink(stagingPath).catch(() => {});
-    throw error;
+  } finally {
+    if (published) await fs.unlink(published).catch(() => {});
+    if (stagingPath) await fs.unlink(stagingPath).catch(() => {});
   }
 });
 
 test('publishGeneratedFile: thumbnail для news попадает в news/thumbnails', async () => {
-  const stagingPath = await createStagingFile('.jpg');
+  let stagingPath;
+  let published;
 
   try {
-    const published = await mediaStorageService.publishGeneratedFile(
+    stagingPath = await createStagingFile('.jpg');
+    published = await mediaStorageService.publishGeneratedFile(
       stagingPath,
       'thumbnail',
       'news'
@@ -62,23 +64,22 @@ test('publishGeneratedFile: thumbnail для news попадает в news/thumb
 
     const expectedDir = path.resolve(MEDIA_ROOT, 'news/thumbnails');
     assert.ok(published.startsWith(expectedDir));
-
-    await fs.unlink(published);
-  } catch (error) {
-    await fs.unlink(stagingPath).catch(() => {});
-    throw error;
+  } finally {
+    if (published) await fs.unlink(published).catch(() => {});
+    if (stagingPath) await fs.unlink(stagingPath).catch(() => {});
   }
 });
 
 test('publishGeneratedFile: без entity выбрасывает MISSING_ENTITY', async () => {
-  const stagingPath = await createStagingFile('.mp4');
+  let stagingPath;
 
   try {
+    stagingPath = await createStagingFile('.mp4');
     await assert.rejects(
       () => mediaStorageService.publishGeneratedFile(stagingPath, 'preview'),
       (error) => error.code === 'MISSING_ENTITY'
     );
   } finally {
-    await fs.unlink(stagingPath).catch(() => {});
+    if (stagingPath) await fs.unlink(stagingPath).catch(() => {});
   }
 });

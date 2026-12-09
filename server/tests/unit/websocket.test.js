@@ -10,7 +10,7 @@ const { once } = require('node:events');
 const http = require('node:http');
 const jwt = require('jsonwebtoken');
 const WebSocket = require('ws');
-const { RefreshSession } = require('../../db/models');
+const { sequelize, RefreshSession } = require('../../db/models');
 const { setupWebSocket, notifyUser, clients } = require('../../src/websocket');
 
 const USER_ID = 15;
@@ -72,7 +72,7 @@ beforeEach(() => {
   activeSession = true;
   openedClients = [];
 
-  // Мокаем только слой данных, оставляя реальный HTTP/WS handshake.
+  // Подменяет только слой данных и оставляет настоящий HTTP/WS handshake.
   RefreshSession.findOne = async () =>
     activeSession ? { id: SESSION_ID, userId: USER_ID } : null;
 
@@ -101,6 +101,7 @@ after(async () => {
   RefreshSession.findAll = originalFindAll;
   restoreEnv('JWT_SECRET', originalSecret);
   restoreEnv('CLIENT_URL', originalClientUrl);
+  await sequelize.close();
 });
 
 test('подключение с действующим JWT и сессией получает authSuccess', {

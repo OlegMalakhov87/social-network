@@ -1,11 +1,16 @@
-const { test, afterEach } = require('node:test');
+const { test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const WebSocket = require('ws');
 const { clients } = require('../../src/websocket');
 const userService = require('../../src/services/userService');
+const { sequelize } = require('../../db/models');
 
 afterEach(() => {
   clients.clear();
+});
+
+after(async () => {
+  await sequelize.close();
 });
 
 const createSocket = (overrides = {}) => ({

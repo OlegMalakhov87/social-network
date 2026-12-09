@@ -45,34 +45,47 @@ after(async () => {
 });
 
 const setup = async () => {
-  const user = await User.create({
-    name: `comment-update-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let user;
+  let comment;
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  try {
+    user = await User.create({
+      name: `comment-update-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const comment = await Comment.create({
-    userId: user.id,
-    targetType: 'Post',
-    targetId: 1,
-    text: 'original comment',
-    isEdited: false,
-  });
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
-  return { user, token, comment };
+    comment = await Comment.create({
+      userId: user.id,
+      targetType: 'Post',
+      targetId: 1,
+      text: 'original comment',
+      isEdited: false,
+    });
+
+    return { user, token, comment };
+  } catch (error) {
+    await comment?.destroy();
+    await user?.destroy();
+    throw error;
+  }
 };
 
 test('PATCH /comments/:commentId/update не ставит isEdited, если ничего не изменилось', async () => {
-  const { user, token, comment } = await setup();
+  let user;
+  let token;
+  let comment;
 
   try {
+    ({ user, token, comment } = await setup());
+
     const response = await fetch(
       `${baseUrl}/api/comments/${comment.id}/update`,
       {
@@ -97,15 +110,19 @@ test('PATCH /comments/:commentId/update не ставит isEdited, если н�
       'isEdited должен остаться false'
     );
   } finally {
-    await comment.destroy();
-    await user.destroy();
+    await comment?.destroy();
+    await user?.destroy();
   }
 });
 
 test('PATCH /comments/:commentId/update ставит isEdited при реальном изменении', async () => {
-  const { user, token, comment } = await setup();
+  let user;
+  let token;
+  let comment;
 
   try {
+    ({ user, token, comment } = await setup());
+
     const response = await fetch(
       `${baseUrl}/api/comments/${comment.id}/update`,
       {
@@ -127,17 +144,20 @@ test('PATCH /comments/:commentId/update ставит isEdited при реаль�
     assert.equal(body.comment.isEdited, true);
     assert.equal(body.comment.text, 'changed comment');
   } finally {
-    await comment.destroy();
-    await user.destroy();
+    await comment?.destroy();
+    await user?.destroy();
   }
 });
 
 test('PATCH /comments/:commentId/update не сбрасывает isEdited=false→true→false', async () => {
-  const { user, token, comment } = await setup();
-
-  await comment.update({ text: 'edited once', isEdited: true });
+  let user;
+  let token;
+  let comment;
 
   try {
+    ({ user, token, comment } = await setup());
+    await comment.update({ text: 'edited once', isEdited: true });
+
     const response = await fetch(
       `${baseUrl}/api/comments/${comment.id}/update`,
       {
@@ -162,7 +182,7 @@ test('PATCH /comments/:commentId/update не сбрасывает isEdited=false
       'isEdited должен остаться true — комментарий уже был отредактирован'
     );
   } finally {
-    await comment.destroy();
-    await user.destroy();
+    await comment?.destroy();
+    await user?.destroy();
   }
 });

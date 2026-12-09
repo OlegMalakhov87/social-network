@@ -65,16 +65,21 @@ before(async () => {
 
 after(async () => {
   try {
-    await Post.destroy({ where: { userId: user.id } });
-    await user.destroy();
-    if (server) {
-      await new Promise((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve()))
-      );
+    if (user) {
+      await Post.destroy({ where: { userId: user.id } });
+      await user.destroy();
     }
   } finally {
-    redis.disconnect();
-    await sequelize.close();
+    try {
+      if (server) {
+        await new Promise((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
+        );
+      }
+    } finally {
+      redis.disconnect();
+      await sequelize.close();
+    }
   }
 });
 

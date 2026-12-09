@@ -5,6 +5,11 @@ const bcrypt = require('bcryptjs');
 
 const { sequelize, User, Message } = require('../../db/models');
 const messageService = require('../../src/services/messageService');
+const {
+  destroyByIds,
+  destroyRecords,
+  runCleanup,
+} = require('../helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -28,13 +33,15 @@ const createUser = async (name) => {
 };
 
 test('Счётчик не зависит от автора последнего сообщения', async () => {
-  const alex = await createUser('alex');
-  const maria = await createUser('maria');
-  const baseTime = Date.now() - 180000;
-
+  let alex;
+  let maria;
   const messages = [];
 
   try {
+    alex = await createUser('alex');
+    maria = await createUser('maria');
+    const baseTime = Date.now() - 180000;
+
     for (let i = 0; i < 2; i++) {
       const message = await Message.create({
         senderId: maria.id,
@@ -80,11 +87,9 @@ test('Счётчик не зависит от автора последнего 
 
     assert.equal(updatedDialog.unreadCount, 0);
   } finally {
-    await Message.destroy({
-      where: { id: messages.map((message) => message.id) },
-    });
-
-    await alex.destroy();
-    await maria.destroy();
+    await runCleanup([
+      () => destroyByIds(Message, messages.map((message) => message.id)),
+      () => destroyRecords([alex, maria]),
+    ]);
   }
 });

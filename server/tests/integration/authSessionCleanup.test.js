@@ -26,9 +26,11 @@ after(async () => {
 const hashToken = (value) => createHash('sha256').update(value).digest('hex');
 
 test('очистка удаляет истёкшие сессии и их историю, сохраняя активные', async () => {
-  const transaction = await sequelize.transaction();
+  let transaction;
 
   try {
+    transaction = await sequelize.transaction();
+
     const user = await User.create(
       {
         name: 'Cleanup Test User',
@@ -101,6 +103,8 @@ test('очистка удаляет истёкшие сессии и их ист
       await UsedRefreshToken.findByPk(activeUsedToken.id, { transaction })
     );
   } finally {
-    await transaction.rollback();
+    if (transaction && !transaction.finished) {
+      await transaction.rollback();
+    }
   }
 });

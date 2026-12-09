@@ -18,19 +18,23 @@ after(async () => {
 });
 
 test('registerMany создаёт временную запись с корректным TTL', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const email = `media-test-${uniqueId}@example.com`;
-  const url = `/uploads/test/avatar-${uniqueId}.png`;
-
-  const passwordHash = await bcrypt.hash('test-password', 4);
-
-  const user = await User.create({
-    name: 'Test User',
-    email,
-    passwordHash,
-  });
+  let uniqueId;
+  let email;
+  let url;
+  let passwordHash;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    email = `media-test-${uniqueId}@example.com`;
+    url = `/uploads/test/avatar-${uniqueId}.png`;
+    passwordHash = await bcrypt.hash('test-password', 4);
+    user = await User.create({
+      name: 'Test User',
+      email,
+      passwordHash,
+    });
+
     const beforeRegistration = Date.now();
 
     const records = await temporaryMediaService.registerMany([
@@ -70,21 +74,23 @@ test('registerMany создаёт временную запись с корре�
       'Срок действия не должен быть позже ожидаемого'
     );
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('commitMany сохраняет временную запись при откате транзакции', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/rollback-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Rollback Test User',
-    email: `rollback-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let user;
 
   try {
+    const uniqueId = `${Date.now()}-${process.pid}`;
+    const url = `/uploads/test/rollback-${uniqueId}.png`;
+
+    user = await User.create({
+      name: 'Rollback Test User',
+      email: `rollback-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     await temporaryMediaService.registerMany([
       {
         userId: user.id,
@@ -120,24 +126,25 @@ test('commitMany сохраняет временную запись при от�
     assert.equal(media.userId, user.id);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('commitMany запрещает фиксировать чужой медиафайл', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/ownership-${uniqueId}.png`;
-  const passwordHash = await bcrypt.hash('test-password', 4);
-
-  const owner = await User.create({
-    name: 'Media Owner',
-    email: `owner-${uniqueId}@example.com`,
-    passwordHash,
-  });
-
+  let owner;
   let anotherUser;
 
   try {
+    const uniqueId = `${Date.now()}-${process.pid}`;
+    const url = `/uploads/test/ownership-${uniqueId}.png`;
+    const passwordHash = await bcrypt.hash('test-password', 4);
+
+    owner = await User.create({
+      name: 'Media Owner',
+      email: `owner-${uniqueId}@example.com`,
+      passwordHash,
+    });
+
     anotherUser = await User.create({
       name: 'Another User',
       email: `another-${uniqueId}@example.com`,
@@ -172,25 +179,25 @@ test('commitMany запрещает фиксировать чужой медиа
 
     assert.equal(media.userId, owner.id);
   } finally {
-    if (anotherUser) {
-      await anotherUser.destroy();
-    }
-
-    await owner.destroy();
+    await anotherUser?.destroy();
+    await owner?.destroy();
   }
 });
 
 test('commitMany запрещает фиксировать просроченный медиафайл', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/expired-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Expired Media Test User',
-    email: `expired-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let url;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/expired-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Expired Media Test User',
+      email: `expired-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     // Регистрирует временный файл.
     await temporaryMediaService.registerMany([
       {
@@ -201,7 +208,7 @@ test('commitMany запрещает фиксировать просроченн�
       },
     ]);
 
-    // Искусственно устанавливаем срок действия в прошлом.
+    // Переносит срок действия в прошлое.
     const expiredAt = new Date(Date.now() - 60_000);
 
     await TemporaryMedia.update({ expiresAt: expiredAt }, { where: { url } });
@@ -230,21 +237,24 @@ test('commitMany запрещает фиксировать просроченн�
     assert.equal(media.userId, user.id);
     assert.equal(media.expiresAt.getTime(), expiredAt.getTime());
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('commitMany запрещает использовать медиафайл с другим fieldName', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/field-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Field Name Test User',
-    email: `field-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let url;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/field-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Field Name Test User',
+      email: `field-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     // Файл зарегистрирован для аватара.
     await temporaryMediaService.registerMany([
       {
@@ -275,21 +285,24 @@ test('commitMany запрещает использовать медиафайл 
     assert.equal(media.userId, user.id);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('commitMany отклоняет медиафайл без fieldName', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/missing-field-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Missing Field Test User',
-    email: `missing-field-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let url;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/missing-field-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Missing Field Test User',
+      email: `missing-field-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     await temporaryMediaService.registerMany([
       {
         userId: user.id,
@@ -311,21 +324,24 @@ test('commitMany отклоняет медиафайл без fieldName', async 
     assert.ok(media);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('commitMany удаляет временную запись после успешной фиксации', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/commit-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Commit Media Test User',
-    email: `commit-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let url;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/commit-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Commit Media Test User',
+      email: `commit-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     // Регистрирует временный файл.
     await temporaryMediaService.registerMany([
       {
@@ -352,21 +368,24 @@ test('commitMany удаляет временную запись после ус�
 
     assert.equal(media, null);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('removeMany удаляет временный медиафайл пользователя', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/remove-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Remove Media Test User',
-    email: `remove-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let url;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/remove-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Remove Media Test User',
+      email: `remove-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     // Регистрирует временный файл.
     await temporaryMediaService.registerMany([
       {
@@ -392,23 +411,25 @@ test('removeMany удаляет временный медиафайл польз
 
     assert.equal(media, null);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('removeMany не удаляет чужой временный медиафайл', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-  const url = `/uploads/test/foreign-remove-${uniqueId}.png`;
-
-  const owner = await User.create({
-    name: 'Media Owner',
-    email: `remove-owner-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
-
+  let uniqueId;
+  let url;
+  let owner;
   let anotherUser;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    url = `/uploads/test/foreign-remove-${uniqueId}.png`;
+    owner = await User.create({
+      name: 'Media Owner',
+      email: `remove-owner-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     anotherUser = await User.create({
       name: 'Another User',
       email: `remove-other-${uniqueId}@example.com`,
@@ -444,23 +465,26 @@ test('removeMany не удаляет чужой временный медиаф�
     if (anotherUser) {
       await anotherUser.destroy();
     }
-    await owner.destroy();
+    await owner?.destroy();
   }
 });
 
 test('cleanupExpired удаляет просроченные записи и сохраняет действующие', async () => {
-  const uniqueId = `${Date.now()}-${process.pid}`;
-
-  const expiredUrl = `/uploads/test/cleanup-expired-${uniqueId}.png`;
-  const activeUrl = `/uploads/test/cleanup-active-${uniqueId}.png`;
-
-  const user = await User.create({
-    name: 'Cleanup Test User',
-    email: `cleanup-${uniqueId}@example.com`,
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let uniqueId;
+  let expiredUrl;
+  let activeUrl;
+  let user;
 
   try {
+    uniqueId = `${Date.now()}-${process.pid}`;
+    expiredUrl = `/uploads/test/cleanup-expired-${uniqueId}.png`;
+    activeUrl = `/uploads/test/cleanup-active-${uniqueId}.png`;
+    user = await User.create({
+      name: 'Cleanup Test User',
+      email: `cleanup-${uniqueId}@example.com`,
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
+
     // Создает два временных медиафайла.
     await temporaryMediaService.registerMany([
       {
@@ -477,7 +501,7 @@ test('cleanupExpired удаляет просроченные записи и с�
       },
     ]);
 
-    // Делаем просроченным только первый файл.
+    // Делает просроченным только первый файл.
     await TemporaryMedia.update(
       { expiresAt: new Date(Date.now() - 60_000) },
       { where: { url: expiredUrl } }
@@ -501,6 +525,6 @@ test('cleanupExpired удаляет просроченные записи и с�
     assert.ok(activeMedia);
     assert.equal(activeMedia.userId, user.id);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });

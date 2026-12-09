@@ -49,9 +49,11 @@ const createTestUser = async () => {
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
 test('Удаление пользователя каскадно удаляет его refresh-сессии', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const session = await RefreshSession.create({
       userId: user.id,
       tokenHash: hashToken(randomUUID()),
@@ -77,9 +79,11 @@ test('Удаление пользователя каскадно удаляет 
 });
 
 test('create создаёт refresh-сессию и сохраняет только хеш токена', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const beforeCreation = Date.now();
 
     const { refreshToken } = await refreshSessionService.create(user.id);
@@ -114,9 +118,11 @@ test('create создаёт refresh-сессию и сохраняет толь�
 });
 
 test('rotate заменяет refresh token, сохраняя срок сессии', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const { refreshToken: oldToken } = await refreshSessionService.create(
       user.id
     );
@@ -146,7 +152,7 @@ test('rotate заменяет refresh token, сохраняя срок сесс�
       sessionBefore.expiresAt.getTime()
     );
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
@@ -251,9 +257,11 @@ test('rotate отзывает сессию при конкурентном по�
 });
 
 test('revoke удаляет refresh-сессию и историю использованных токенов', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const { refreshToken: oldToken } = await refreshSessionService.create(
       user.id
     );
@@ -288,14 +296,16 @@ test('revoke удаляет refresh-сессию и историю исполь�
 
     assert.equal(usedTokenAfter, null);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('revoke безопасно обрабатывает повторный отзыв сессии и некорректный токен', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const { refreshToken, sessionId } = await refreshSessionService.create(
       user.id
     );
@@ -340,15 +350,18 @@ test('revoke безопасно обрабатывает повторный от
       'NOT_FOUND'
     );
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('revoke безопасно обрабатывает чужой sessionId, запись в БД не удаляется', async () => {
-  const user = await createTestUser();
-  const otherUser = await createTestUser();
+  let user;
+  let otherUser;
 
   try {
+    user = await createTestUser();
+    otherUser = await createTestUser();
+
     const { refreshToken, sessionId } = await refreshSessionService.create(
       user.id
     );
@@ -386,15 +399,17 @@ test('revoke безопасно обрабатывает чужой sessionId, �
     assert.equal(otherUserSession.tokenHash, hashToken(otherUserRefreshToken));
     assert.equal(otherUserSession.id, otherUserSessionId);
   } finally {
-    await user.destroy();
-    await otherUser.destroy();
+    await user?.destroy();
+    await otherUser?.destroy();
   }
 });
 
 test('устаревший refresh token: возвращается NOT_FOUND, новая сессия не удаляется', async () => {
-  const user = await createTestUser();
+  let user;
 
   try {
+    user = await createTestUser();
+
     const { refreshToken, sessionId } = await refreshSessionService.create(
       user.id
     );
@@ -412,6 +427,6 @@ test('устаревший refresh token: возвращается NOT_FOUND, н
     assert.equal(sessionInDb.tokenHash, hashToken(rotated.refreshToken));
     assert.notEqual(sessionInDb.tokenHash, hashToken(refreshToken));
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });

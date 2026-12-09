@@ -33,14 +33,16 @@ before(async () => {
 });
 
 after(async () => {
-  if (server) {
-    await new Promise((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-    });
+  try {
+    if (server) {
+      await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  } finally {
+    redis.disconnect();
+    await sequelize.close();
   }
-
-  redis.disconnect();
-  await sequelize.close();
 });
 
 const createUser = async (name) => {
@@ -62,15 +64,18 @@ const signToken = async (user) => {
 };
 
 test('Оригинальные видео и треки доступны только пользователям с правами', async () => {
-  const owner = await createUser('media-owner');
-  const friend = await createUser('media-friend');
-  const outsider = await createUser('media-outsider');
-
+  let owner;
+  let friend;
+  let outsider;
   let friendship;
   let video;
   let track;
 
   try {
+    owner = await createUser('media-owner');
+    friend = await createUser('media-friend');
+    outsider = await createUser('media-outsider');
+
     friendship = await Friend.create({
       userId: owner.id,
       friendId: friend.id,
@@ -173,8 +178,8 @@ test('Оригинальные видео и треки доступны тол�
 
     if (friendship) await friendship.destroy();
 
-    await outsider.destroy();
-    await friend.destroy();
-    await owner.destroy();
+    await outsider?.destroy();
+    await friend?.destroy();
+    await owner?.destroy();
   }
 });

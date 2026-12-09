@@ -45,42 +45,58 @@ after(async () => {
 });
 
 const setup = async () => {
-  const sender = await User.create({
-    name: `msg-sender-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let sender;
+  let receiver;
+  let msg;
 
-  const receiver = await User.create({
-    name: `msg-receiver-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  try {
+    sender = await User.create({
+      name: `msg-sender-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const { sessionId } = await refreshSessionService.create(sender.id);
-  const token = jwt.sign(
-    { id: sender.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+    receiver = await User.create({
+      name: `msg-receiver-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const msg = await Message.create({
-    senderId: sender.id,
-    receiverId: receiver.id,
-    content: 'original text',
-    isRead: false,
-    isEdited: false,
-    deletedBySender: false,
-    deletedByReceiver: false,
-  });
+    const { sessionId } = await refreshSessionService.create(sender.id);
+    const token = jwt.sign(
+      { id: sender.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
-  return { sender, receiver, token, msg };
+    msg = await Message.create({
+      senderId: sender.id,
+      receiverId: receiver.id,
+      content: 'original text',
+      isRead: false,
+      isEdited: false,
+      deletedBySender: false,
+      deletedByReceiver: false,
+    });
+
+    return { sender, receiver, token, msg };
+  } catch (error) {
+    await msg?.destroy();
+    await receiver?.destroy();
+    await sender?.destroy();
+    throw error;
+  }
 };
 
 test('PATCH /messages/:messageId/edit не ставит isEdited, если ничего не изменилось', async () => {
-  const { sender, receiver, token, msg } = await setup();
+  let sender;
+  let receiver;
+  let token;
+  let msg;
 
   try {
+    ({ sender, receiver, token, msg } = await setup());
+
     const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
       method: 'PATCH',
       headers: {
@@ -98,16 +114,21 @@ test('PATCH /messages/:messageId/edit не ставит isEdited, если ни�
       'isEdited должен остаться false'
     );
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
   }
 });
 
 test('PATCH /messages/:id/edit ставит isEdited при реальном изменении', async () => {
-  const { sender, receiver, token, msg } = await setup();
+  let sender;
+  let receiver;
+  let token;
+  let msg;
 
   try {
+    ({ sender, receiver, token, msg } = await setup());
+
     const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
       method: 'PATCH',
       headers: {
@@ -122,18 +143,22 @@ test('PATCH /messages/:id/edit ставит isEdited при реальном и�
     assert.equal(body.message.isEdited, true);
     assert.equal(body.message.content, 'changed text');
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
   }
 });
 
 test('PATCH /messages/:id/edit не сбрасывает isEdited=false→true→false', async () => {
-  const { sender, receiver, token, msg } = await setup();
-
-  await msg.update({ content: 'edited once', isEdited: true });
+  let sender;
+  let receiver;
+  let token;
+  let msg;
 
   try {
+    ({ sender, receiver, token, msg } = await setup());
+    await msg.update({ content: 'edited once', isEdited: true });
+
     const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
       method: 'PATCH',
       headers: {
@@ -151,16 +176,21 @@ test('PATCH /messages/:id/edit не сбрасывает isEdited=false→true�
       'isEdited должен остаться true — сообщение уже было отредактировано'
     );
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
   }
 });
 
 test('PATCH не позволяет превратить текст в пересланную сущность', async () => {
-  const { sender, receiver, token, msg } = await setup();
+  let sender;
+  let receiver;
+  let token;
+  let msg;
 
   try {
+    ({ sender, receiver, token, msg } = await setup());
+
     const forgedContent = JSON.stringify({
       type: 'post',
       id: 123,
@@ -187,22 +217,27 @@ test('PATCH не позволяет превратить текст в пере�
     assert.equal(msg.content, 'original text');
     assert.equal(msg.isEdited, false);
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
   }
 });
 
 test('PATCH не позволяет изменить уже пересланную сущность', async () => {
-  const { sender, receiver, token, msg } = await setup();
-
-  const sharedContent = JSON.stringify({
-    type: 'photo',
-    id: 15,
-    mediaUrl: '/uploads/photo.jpg',
-  });
+  let sender;
+  let receiver;
+  let token;
+  let msg;
+  let sharedContent;
 
   try {
+    ({ sender, receiver, token, msg } = await setup());
+    sharedContent = JSON.stringify({
+      type: 'photo',
+      id: 15,
+      mediaUrl: '/uploads/photo.jpg',
+    });
+
     await msg.update({ content: sharedContent });
 
     const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
@@ -227,8 +262,8 @@ test('PATCH не позволяет изменить уже пересланну
     assert.equal(msg.content, sharedContent);
     assert.equal(msg.isEdited, false);
   } finally {
-    await msg.destroy();
-    await sender.destroy();
-    await receiver.destroy();
+    await msg?.destroy();
+    await sender?.destroy();
+    await receiver?.destroy();
   }
 });

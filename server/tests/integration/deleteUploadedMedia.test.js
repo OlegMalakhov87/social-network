@@ -21,20 +21,27 @@ const createTestEmail = () =>
   `test-${randomUUID().replaceAll('-', '')}@example.com`;
 
 const createUser = async () => {
-  const user = await User.create({
-    name: `test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+  let user;
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  try {
+    user = await User.create({
+      name: `test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  return { user, token };
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
+    return { user, token };
+  } catch (error) {
+    await user?.destroy();
+    throw error;
+  }
 };
 
 let server;
@@ -63,9 +70,12 @@ after(async () => {
 });
 
 test('POST /posts/delete-uploaded-media → 400 при пустом теле', async () => {
-  const { user, token } = await createUser();
+  let user;
+  let token;
 
   try {
+    ({ user, token } = await createUser());
+
     const response = await fetch(`${baseUrl}/api/posts/delete-uploaded-media`, {
       method: 'DELETE',
       headers: {
@@ -79,24 +89,27 @@ test('POST /posts/delete-uploaded-media → 400 при пустом теле', a
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /posts/delete-uploaded-media → 200 удаляет одно переданное поле', async () => {
-  const { user, token } = await createUser();
-  const url = `/uploads/posts/images/${randomUUID()}.jpg`;
-
-  await temporaryMediaService.registerMany([
-    {
-      userId: user.id,
-      url,
-      mediaType: 'image',
-      fieldName: 'postUrl',
-    },
-  ]);
+  let user;
+  let token;
+  let url;
 
   try {
+    ({ user, token } = await createUser());
+    url = `/uploads/posts/images/${randomUUID()}.jpg`;
+    await temporaryMediaService.registerMany([
+      {
+        userId: user.id,
+        url,
+        mediaType: 'image',
+        fieldName: 'postUrl',
+      },
+    ]);
+
     const response = await fetch(`${baseUrl}/api/posts/delete-uploaded-media`, {
       method: 'DELETE',
       headers: {
@@ -113,14 +126,17 @@ test('POST /posts/delete-uploaded-media → 200 удаляет одно пере
     const remaining = await TemporaryMedia.findOne({ where: { url } });
     assert.equal(remaining, null);
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /videos/delete-uploaded-video → 400 при пустом теле', async () => {
-  const { user, token } = await createUser();
+  let user;
+  let token;
 
   try {
+    ({ user, token } = await createUser());
+
     const response = await fetch(
       `${baseUrl}/api/videos/delete-uploaded-video`,
       {
@@ -137,14 +153,17 @@ test('POST /videos/delete-uploaded-video → 400 при пустом теле', 
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /videos/delete-uploaded-thumb → 400 при пустом теле', async () => {
-  const { user, token } = await createUser();
+  let user;
+  let token;
 
   try {
+    ({ user, token } = await createUser());
+
     const response = await fetch(
       `${baseUrl}/api/videos/delete-uploaded-thumb`,
       {
@@ -161,14 +180,17 @@ test('POST /videos/delete-uploaded-thumb → 400 при пустом теле', 
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
 
 test('POST /videos/delete-uploaded-preview → 400 при пустом теле', async () => {
-  const { user, token } = await createUser();
+  let user;
+  let token;
 
   try {
+    ({ user, token } = await createUser());
+
     const response = await fetch(
       `${baseUrl}/api/videos/delete-uploaded-preview`,
       {
@@ -185,6 +207,6 @@ test('POST /videos/delete-uploaded-preview → 400 при пустом теле'
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user.destroy();
+    await user?.destroy();
   }
 });
