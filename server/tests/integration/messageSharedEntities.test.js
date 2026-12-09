@@ -496,7 +496,8 @@ test('Комментарий приватного поста доступен д
   } finally {
     await runCleanup([
       () => destroyByIds(Message, sentMessageIds),
-      () => destroyRecords([friendship, comment, post, outsider, friend, author]),
+      () =>
+        destroyRecords([friendship, comment, post, outsider, friend, author]),
     ]);
   }
 });
@@ -1196,7 +1197,16 @@ test('Пересылка приватных медиа проверяет пра
   } finally {
     await runCleanup([
       () => destroyByIds(Message, sentMessageIds),
-      () => destroyRecords([track, video, ...friendships, outsider, friendB, friendA, author]),
+      () =>
+        destroyRecords([
+          track,
+          video,
+          ...friendships,
+          outsider,
+          friendB,
+          friendA,
+          author,
+        ]),
     ]);
   }
 });
@@ -1283,6 +1293,80 @@ test('Пересланный пост сохраняется после изме
     await runCleanup([
       () => destroyByIds(Message, messageId),
       () => destroyRecords([post, outsider, receiver, author]),
+    ]);
+  }
+});
+
+test('Копия личного сообщения сохраняется после удаления оригинала', async () => {
+  let author;
+  let participant;
+  let receiver;
+  let source;
+  let forwardedId;
+
+  try {
+    author = await createUser('original-author');
+    participant = await createUser('original-participant');
+    receiver = await createUser('forward-receiver');
+
+    // A отправляет сообщение B.
+    source = await Message.create({
+      senderId: author.id,
+      receiverId: participant.id,
+      content: 'Исходный текст сообщения',
+    });
+
+    // B пересылает сообщение C.
+    const result = await messageService.sendMessage(
+      participant.id,
+      receiver.id,
+      JSON.stringify({
+        type: 'message',
+        id: source.id,
+      })
+    );
+
+    forwardedId = result.message.id;
+
+    const snapshot = JSON.parse(result.message.content);
+
+    assert.equal(snapshot.type, 'message');
+    assert.equal(snapshot.text, source.content);
+    assert.equal(snapshot.author.id, author.id);
+
+    // C не получает доступ к переписке A и B.
+    await assert.rejects(
+      () => messageService.getMessageById(source.id, receiver.id),
+      (error) => error.statusCode === 404 && error.code === 'MESSAGE_NOT_FOUND'
+    );
+
+    // A и B скрывают оригинальное сообщение.
+    await messageService.hideMessage(author.id, source.id);
+    await messageService.hideMessage(participant.id, source.id);
+
+    // Имитирует физическое удаление оригинала очисткой.
+    await source.destroy();
+    source = null;
+
+    // C видит полученную копию, несмотря на удаление оригинала.
+    const conversation = await messageService.getConversation({
+      currentUserId: receiver.id,
+      partnerId: participant.id,
+    });
+
+    const savedMessage = conversation.messages.find(
+      (message) => message.id === forwardedId
+    );
+
+    assert.ok(savedMessage);
+
+    const savedSnapshot = JSON.parse(savedMessage.content);
+
+    assert.deepEqual(savedSnapshot, snapshot);
+  } finally {
+    await runCleanup([
+      () => destroyByIds(Message, forwardedId),
+      () => destroyRecords([source, receiver, participant, author]),
     ]);
   }
 });
