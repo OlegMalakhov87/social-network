@@ -193,7 +193,7 @@ const videoService = {
   async createVideo(currentUserId, videoData) {
     const media = pickMediaFields(
       {
-        videoUrl: videoData.newsUrl,
+        videoUrl: videoData.videoUrl,
         previewUrl: videoData.previewUrl,
         thumbnailUrl: videoData.thumbnailUrl,
       },
