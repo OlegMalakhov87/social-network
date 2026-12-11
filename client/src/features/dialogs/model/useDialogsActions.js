@@ -126,14 +126,14 @@ export const useDialogsActions = (
       try {
         const result = await updateMessageApi(messageId, content.trim());
 
-        replaceOptimistic?.(messageId, result);
+        updateMessageInState(messageId, result);
         return true;
       } catch (error) {
         refetchMessages?.();
         throw parseApiError(error, 'Ошибка редактирования сообщения');
       }
     },
-    [updateMessageInState, refetchMessages, replaceOptimistic]
+    [updateMessageInState, refetchMessages]
   );
 
   /**
