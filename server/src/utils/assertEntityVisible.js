@@ -69,17 +69,29 @@ const assertEntityVisible = async (model, dbType, entityId, currentUserId) => {
     return entity;
   }
 
-  const friendship = await Friend.findOne({
+  const relationships = await Friend.findAll({
     where: {
       [Op.or]: [
         { userId: currentUserId, friendId: ownerId },
         { userId: ownerId, friendId: currentUserId },
       ],
-      status: 'accepted',
     },
+    attributes: ['status'],
   });
 
-  if (!friendship) {
+  if (!relationships.length) {
+    throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
+  }
+
+  const isBlocked = relationships.some(
+    (relation) => relation.status === 'blocked'
+  );
+
+  const isAccepted = relationships.some(
+    (relation) => relation.status === 'accepted'
+  );
+
+  if (isBlocked || !isAccepted) {
     throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
   }
 

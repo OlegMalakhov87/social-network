@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Post, Friend } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -175,5 +176,65 @@ test('GET /posts/:id/shared → 200 для чужого приватного п�
     await post?.destroy();
     await owner?.destroy();
     await friend?.destroy();
+  }
+});
+
+test('Приватный пост недоступен при pending и blocked', async () => {
+  let owner;
+  let reader;
+  let post;
+  let relationship;
+  let reverseBlock;
+
+  try {
+    owner = await createUser('private-owner');
+    reader = await createUser('private-reader');
+
+    const token = await signToken(reader);
+
+    post = await Post.create({
+      userId: owner.id,
+      type: 'text',
+      text: 'Приватная публикация',
+      isPublic: false,
+    });
+
+    relationship = await Friend.create({
+      userId: owner.id,
+      friendId: reader.id,
+      status: 'pending',
+    });
+
+    const getStatus = async () => {
+      const response = await fetch(`${baseUrl}/api/posts/${post.id}/shared`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      return response.status;
+    };
+
+    // Заявка в друзья не предоставляет доступ.
+    assert.equal(await getStatus(), 404);
+
+    // Блокировка тоже не предоставляет доступ.
+    await relationship.update({ status: 'blocked' });
+    assert.equal(await getStatus(), 404);
+
+    // Принятая дружба предоставляет доступ.
+    await relationship.update({ status: 'accepted' });
+    assert.equal(await getStatus(), 200);
+
+    // Обратная блокировка должна иметь приоритет.
+    reverseBlock = await Friend.create({
+      userId: reader.id,
+      friendId: owner.id,
+      status: 'blocked',
+    });
+
+    assert.equal(await getStatus(), 404);
+  } finally {
+    await destroyRecords([reverseBlock, relationship, post, reader, owner]);
   }
 });
