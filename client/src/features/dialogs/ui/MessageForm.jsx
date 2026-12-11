@@ -35,9 +35,8 @@ export const MessageForm = ({ partnerId, onSubmit }) => {
         if (!content) return;
         const sent = await onSubmit(partnerId, content);
         if (sent === false) {
-          return;
+          throw new Error('Сообщение не отправлено');
         }
-        form.reset();
       } catch (error) {
         notify.error(getApiErrorDisplay(error, 'Ошибка отправки сообщения'));
         throw error;
