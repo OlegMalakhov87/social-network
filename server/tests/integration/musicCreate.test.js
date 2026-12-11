@@ -53,9 +53,13 @@ test('POST /api/music/add создаёт трек без обложки', async 
       passwordHash: await bcrypt.hash('test-password', 4),
     });
     const { sessionId } = await refreshSessionService.create(user.id);
-    token = jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
-      expiresIn: '15m',
-    });
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: '15m',
+      }
+    );
     const audioUrl = `/uploads/music/tracks/test-${randomUUID()}.mp3`;
     await temporaryMediaService.registerMany([
       {
