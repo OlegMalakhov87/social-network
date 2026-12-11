@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 
-const { User, Message } = require('../../db/models');
+const { User, Message, Post, Video, Music } = require('../../db/models');
 const postService = require('./postService');
 const newsService = require('./newsService');
 const commentService = require('./commentService');
@@ -8,6 +8,7 @@ const videoService = require('./videoService');
 const musicService = require('./musicService');
 const { createError } = require('../utils/createError');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
+const { assertEntityVisible } = require('../utils/assertEntityVisible');
 
 const MAX_MESSAGE_LENGTH = 2000; // Максимальная длина сообщения
 
@@ -194,7 +195,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     // Проверяет доступ к видео для обоих участников.
     const { video } = await videoService.getVideoById(entity.id, senderId);
 
-    await videoService.getVideoById(entity.id, receiverId);
+    await assertEntityVisible(Video, 'Video', entity.id, receiverId);
 
     // Все поля формируются сервером, независимо от содержимого запроса.
     return serializeSharedEntity({
@@ -222,7 +223,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
     // Проверяет доступ к треку для обоих участников.
     const { track } = await musicService.getMusicById(entity.id, senderId);
 
-    await musicService.getMusicById(entity.id, receiverId);
+    await assertEntityVisible(Music, 'Music', entity.id, receiverId);
 
     // Формирует единый формат карточки, сохраняя поля для плееров.
     return serializeSharedEntity({
@@ -298,7 +299,7 @@ const resolveSharedMessageContent = async (content, senderId, receiverId) => {
   // Проверяет доступ к посту для обоих участников.
   const { post } = await postService.getPostById(entity.id, senderId);
 
-  await postService.getPostById(entity.id, receiverId);
+  await assertEntityVisible(Post, 'Post', entity.id, receiverId);
 
   const isInvalidPhoto = entity.type === 'photo' && post.type !== 'image';
 
