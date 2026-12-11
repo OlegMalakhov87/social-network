@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const { randomUUID, createHash } = require('node:crypto');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, RefreshSession } = require('../../db/models');
-const { destroyRecords, destroyByIds } = require('../../tests/helpers/cleanup');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 const {
   REFRESH_COOKIE_NAME,
@@ -177,7 +177,7 @@ test('GET /api/auth/me возвращает текущего пользоват�
     assert.equal(Object.hasOwn(body.user, 'passwordHash'), false);
     assert.equal(Object.hasOwn(body.user, 'isSystem'), false);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -273,7 +273,7 @@ test('POST /api/auth/register успешно регистрирует польз
       }));
 
     if (user) {
-      await destroyByIds(User, user.id);
+      await destroyRecords([user]);
     }
   }
 });
@@ -331,9 +331,7 @@ test('POST /api/auth/register отклоняет повторную регист
       where: { email },
     });
 
-    if (createdUser) {
-      await destroyByIds(User, createdUser.id);
-    }
+    await destroyRecords([createdUser]);
   }
 });
 
@@ -500,7 +498,7 @@ test('POST /api/auth/login успешно авторизует пользова�
 
     assert.equal(sessionsCount, 1);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -564,7 +562,7 @@ test('POST /api/auth/login отклоняет неправильный паро�
       0
     );
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -600,7 +598,7 @@ test('POST /api/auth/login запрещает вход системному по
     assert.equal(body.error, 'Доступ запрещен');
     assert.equal(Object.hasOwn(body, 'token'), false);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -753,7 +751,7 @@ test('login → refresh → logout → me → refresh: полный цикл с�
 
     assert.equal(rejectedRefresh.status, 401);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -854,7 +852,7 @@ test('повторное использование старой refresh cookie 
 
     assert.equal(rejectedRefresh.status, 401);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -916,7 +914,7 @@ test('POST /api/auth/login создаёт отдельную сессию при
 
     assert.notEqual(firstPayload.sid, secondPayload.sid);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -1014,6 +1012,6 @@ test('POST /api/auth/logout возвращает 409 при несовпаден
 
     assert.ok(sessionInDb, 'Исходная сессия не должна удаляться');
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });

@@ -4,7 +4,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 
 const { sequelize, User, RefreshSession } = require('../../db/models');
-const { destroyByIds } = require('../../tests/helpers/cleanup');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 const { authMiddleware } = require('../../src/middleware/auth/authMiddleware');
 
@@ -78,8 +78,7 @@ test('активная серверная сессия разрешает дос
 
       assert.equal(result, null);
     } finally {
-      await destroyByIds(RefreshSession, session.id);
-      await destroyByIds(User, user.id);
+      await destroyRecords([session, user]);
     }
   } catch (error) {
     if (transaction && !transaction.finished) {

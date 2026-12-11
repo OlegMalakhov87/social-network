@@ -8,7 +8,7 @@ const {
   UsedRefreshToken,
 } = require('../../db/models');
 const refreshSessionService = require('../../src/services/refreshSessionService');
-const { destroyByIds, destroyRecords } = require('../../tests/helpers/cleanup');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -52,7 +52,7 @@ test('Удаление пользователя каскадно удаляет 
       1
     );
 
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
 
     const sessionAfterDeletion = await RefreshSession.findByPk(session.id);
 
@@ -95,7 +95,7 @@ test('create создаёт refresh-сессию и сохраняет толь�
     assert.ok(expiresAt >= beforeCreation + sevenDaysMs);
     assert.ok(expiresAt <= afterCreation + sevenDaysMs);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -134,7 +134,7 @@ test('rotate заменяет refresh token, сохраняя срок сесс�
       sessionBefore.expiresAt.getTime()
     );
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -161,7 +161,7 @@ test('rotate отклоняет повторное использование с
 
     assert.equal(sessionCount, 0);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -193,7 +193,7 @@ test('rotate запрещает обновление просроченной с
 
     assert.ok(session);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -234,7 +234,7 @@ test('rotate отзывает сессию при конкурентном по�
 
     assert.equal(sessionCount, 0);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -278,7 +278,7 @@ test('revoke удаляет refresh-сессию и историю исполь�
 
     assert.equal(usedTokenAfter, null);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -332,7 +332,7 @@ test('revoke безопасно обрабатывает повторный от
       'NOT_FOUND'
     );
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -408,6 +408,6 @@ test('устаревший refresh token: возвращается NOT_FOUND, н
     assert.equal(sessionInDb.tokenHash, hashToken(rotated.refreshToken));
     assert.notEqual(sessionInDb.tokenHash, hashToken(refreshToken));
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });

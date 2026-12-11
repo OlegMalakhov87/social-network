@@ -8,7 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, RefreshSession } = require('../../db/models');
-const { destroyByIds } = require('../../tests/helpers/cleanup');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -109,7 +109,7 @@ test('changePassword отзывает все сессии, кроме текущ
     const meBody = await meResponse.json();
     assert.equal(meBody.code, 'SESSION_REVOKED');
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -143,7 +143,7 @@ test('PATCH /api/profile/change-password → 400 для пароля > 72 бай
 
     assert.equal(response.status, 400);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
 
@@ -177,6 +177,6 @@ test('PATCH /api/profile/change-password → 200 для пароля ровно 
 
     assert.equal(response.status, 200);
   } finally {
-    await destroyByIds(User, user.id);
+    await destroyRecords([user]);
   }
 });
