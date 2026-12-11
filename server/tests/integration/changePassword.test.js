@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, RefreshSession } = require('../../db/models');
+const { destroyByIds } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -52,7 +53,6 @@ test('changePassword отзывает все сессии, кроме текущ
   let token1;
 
   try {
-    // Создаёт пользователя.
     user = await User.create({
       name: `test-${randomUUID()}`,
       email: createTestEmail(),
@@ -109,7 +109,7 @@ test('changePassword отзывает все сессии, кроме текущ
     const meBody = await meResponse.json();
     assert.equal(meBody.code, 'SESSION_REVOKED');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -125,11 +125,9 @@ test('PATCH /api/profile/change-password → 400 для пароля > 72 бай
       passwordHash: await bcrypt.hash('old-password', 4),
     });
     ({ sessionId } = await refreshSessionService.create(user.id));
-    token = jwt.sign(
-      { id: user.id, sid: sessionId },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
+    token = jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
+      expiresIn: '15m',
+    });
 
     const response = await fetch(`${baseUrl}/api/profile/change-password`, {
       method: 'PATCH',
@@ -145,7 +143,7 @@ test('PATCH /api/profile/change-password → 400 для пароля > 72 бай
 
     assert.equal(response.status, 400);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -161,11 +159,9 @@ test('PATCH /api/profile/change-password → 200 для пароля ровно 
       passwordHash: await bcrypt.hash('old-password', 4),
     });
     ({ sessionId } = await refreshSessionService.create(user.id));
-    token = jwt.sign(
-      { id: user.id, sid: sessionId },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
+    token = jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
+      expiresIn: '15m',
+    });
 
     const response = await fetch(`${baseUrl}/api/profile/change-password`, {
       method: 'PATCH',
@@ -181,6 +177,6 @@ test('PATCH /api/profile/change-password → 200 для пароля ровно 
 
     assert.equal(response.status, 200);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });

@@ -9,6 +9,7 @@ const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const temporaryMediaService = require('../../src/services/temporaryMediaService');
 const { sequelize, User } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -44,9 +45,6 @@ after(async () => {
 
 test('POST /api/music/add создаёт трек без обложки', async () => {
   let user;
-  let sessionId;
-  let token;
-  let audioUrl;
 
   try {
     user = await User.create({
@@ -54,13 +52,11 @@ test('POST /api/music/add создаёт трек без обложки', async 
       email: `test-${randomUUID().replaceAll('-', '')}@example.com`,
       passwordHash: await bcrypt.hash('test-password', 4),
     });
-    ({ sessionId } = await refreshSessionService.create(user.id));
-    token = jwt.sign(
-      { id: user.id, sid: sessionId },
-      process.env.JWT_SECRET,
-      { expiresIn: '15m' }
-    );
-    audioUrl = `/uploads/music/tracks/test-${randomUUID()}.mp3`;
+    const { sessionId } = await refreshSessionService.create(user.id);
+    token = jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
+      expiresIn: '15m',
+    });
+    const audioUrl = `/uploads/music/tracks/test-${randomUUID()}.mp3`;
     await temporaryMediaService.registerMany([
       {
         userId: user.id,
@@ -93,6 +89,6 @@ test('POST /api/music/add создаёт трек без обложки', async 
     assert.equal(body.track.audioUrl, audioUrl);
     assert.equal(body.track.coverUrl, null);
   } finally {
-    await user?.destroy();
+    await destroyRecords([user]);
   }
 });

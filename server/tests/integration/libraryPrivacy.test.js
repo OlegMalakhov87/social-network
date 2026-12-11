@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Music, Video } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -96,9 +97,7 @@ test('POST /usermusiclibrary/:trackId/add → 404 для чужого прива
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await track?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([track, owner, stranger]);
   }
 });
 
@@ -142,9 +141,7 @@ test('POST /usermusiclibrary/:trackId/add → 201 для публичного т
       `Ожидалось 201, получено ${response.status}: ${JSON.stringify(await response.json())}`
     );
   } finally {
-    await track?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([track, owner, stranger]);
   }
 });
 
@@ -186,9 +183,7 @@ test('POST /uservideolibrary/:videoId/add  → 404 для чужого прив�
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await video?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([video, owner, stranger]);
   }
 });
 
@@ -232,8 +227,6 @@ test('POST /uservideolibrary/:videoId/add → 201 для публичного в
       `Ожидалось 201, получено ${response.status}: ${JSON.stringify(await response.json())}`
     );
   } finally {
-    await video?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([video, owner, stranger]);
   }
 });

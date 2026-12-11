@@ -81,8 +81,7 @@ test('GET /posts/:id/shared → 200 для своего поста', async () =>
     const body = await response.json();
     assert.equal(body.post.id, post.id);
   } finally {
-    await post?.destroy();
-    await owner?.destroy();
+    await destroyRecords([post, owner]);
   }
 });
 
@@ -108,9 +107,7 @@ test('GET /posts/:id/shared → 200 для чужого публичного п�
     });
     assert.equal(response.status, 200);
   } finally {
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([post, owner, stranger]);
   }
 });
 
@@ -138,9 +135,7 @@ test('GET /posts/:id/shared → 404 для чужого приватного п�
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([post, owner, stranger]);
   }
 });
 
@@ -172,10 +167,7 @@ test('GET /posts/:id/shared → 200 для чужого приватного п�
     });
     assert.equal(response.status, 200);
   } finally {
-    await friendship?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await friend?.destroy();
+    await destroyRecords([friendship, post, owner, friend]);
   }
 });
 
@@ -235,6 +227,6 @@ test('Приватный пост недоступен при pending и blocked
 
     assert.equal(await getStatus(), 404);
   } finally {
-    await destroyRecords([reverseBlock, relationship, post, reader, owner]);
+    await destroyRecords([relationship, post, reader, owner, reverseBlock]);
   }
 });

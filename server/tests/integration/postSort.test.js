@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
-const { destroyRecords, runCleanup } = require('../helpers/cleanup');
+const { destroyRecords, runCleanup } = require('../../tests/helpers/cleanup');
 const { sequelize, User, Post, Like } = require('../../db/models');
 
 if (
@@ -87,33 +87,33 @@ test('GET /posts/:id?sortKey=viewsDesc → 200 и сортирует по лай
 
     // У первого поста один лайк, у второго — три.
     likes.push(
-    await Like.create({
-      userId: likers[0].id,
-      targetType: 'Post',
-      targetId: postLow.id,
-    })
-  );
-  likes.push(
-    await Like.create({
-      userId: likers[0].id,
-      targetType: 'Post',
-      targetId: postHigh.id,
-    })
-  );
-  likes.push(
-    await Like.create({
-      userId: likers[1].id,
-      targetType: 'Post',
-      targetId: postHigh.id,
-    })
-  );
-  likes.push(
-    await Like.create({
-      userId: likers[2].id,
-      targetType: 'Post',
-      targetId: postHigh.id,
-    })
-  );
+      await Like.create({
+        userId: likers[0].id,
+        targetType: 'Post',
+        targetId: postLow.id,
+      })
+    );
+    likes.push(
+      await Like.create({
+        userId: likers[0].id,
+        targetType: 'Post',
+        targetId: postHigh.id,
+      })
+    );
+    likes.push(
+      await Like.create({
+        userId: likers[1].id,
+        targetType: 'Post',
+        targetId: postHigh.id,
+      })
+    );
+    likes.push(
+      await Like.create({
+        userId: likers[2].id,
+        targetType: 'Post',
+        targetId: postHigh.id,
+      })
+    );
 
     const response = await fetch(
       `${baseUrl}/api/posts/${owner.id}?page=1&limit=30&sortKey=viewsDesc`,

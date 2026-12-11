@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 
 const { sequelize, User, News, Post, Comment } = require('../../db/models');
-
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 const commentService = require('../../src/services/commentService');
 
 if (
@@ -18,12 +18,6 @@ after(async () => {
   await sequelize.close();
 });
 
-/**
- * Создаёт пользователя для интеграционных тестов.
- *
- * @param {string} name - Префикс имени
- * @returns {Promise<Object>} Созданный пользователь.
- */
 const createUser = async (name) => {
   const id = randomUUID().replaceAll('-', '');
 
@@ -77,11 +71,7 @@ test('Комментарии новости доступны пользоват�
     assert.equal(conversation.comments.length, 1);
     assert.equal(conversation.comments[0].id, comment.id);
   } finally {
-    if (comment) await comment.destroy();
-    if (news) await news.destroy();
-
-    await reader?.destroy();
-    await author?.destroy();
+    await destroyRecords([comment, news, reader, author]);
   }
 });
 
@@ -143,10 +133,6 @@ test('Приватность поста по-прежнему защищает �
 
     assert.equal(publicResult.comment.id, comment.id);
   } finally {
-    if (comment) await comment.destroy();
-    if (post) await post.destroy();
-
-    await stranger?.destroy();
-    await author?.destroy();
+    await destroyRecords([comment, post, stranger, author]);
   }
 });

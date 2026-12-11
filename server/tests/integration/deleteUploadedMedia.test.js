@@ -9,6 +9,7 @@ const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const temporaryMediaService = require('../../src/services/temporaryMediaService');
 const { sequelize, User, TemporaryMedia } = require('../../db/models');
+const { destroyByIds } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -39,7 +40,7 @@ const createUser = async () => {
 
     return { user, token };
   } catch (error) {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
     throw error;
   }
 };
@@ -89,7 +90,7 @@ test('POST /posts/delete-uploaded-media → 400 при пустом теле', a
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -126,7 +127,7 @@ test('POST /posts/delete-uploaded-media → 200 удаляет одно пере
     const remaining = await TemporaryMedia.findOne({ where: { url } });
     assert.equal(remaining, null);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -153,7 +154,7 @@ test('POST /videos/delete-uploaded-video → 400 при пустом теле', 
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -180,7 +181,7 @@ test('POST /videos/delete-uploaded-thumb → 400 при пустом теле', 
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -207,6 +208,6 @@ test('POST /videos/delete-uploaded-preview → 400 при пустом теле'
     const body = await response.json();
     assert.equal(body.code, 'NO_MEDIA_TO_DELETE');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });

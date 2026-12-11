@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Message } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -81,9 +82,7 @@ const setup = async () => {
 
     return { sender, receiver, token, msg };
   } catch (error) {
-    await msg?.destroy();
-    await receiver?.destroy();
-    await sender?.destroy();
+    await destroyRecords([msg, receiver, sender]);
     throw error;
   }
 };
@@ -114,9 +113,7 @@ test('PATCH /messages/:messageId/edit не ставит isEdited, если ни�
       'isEdited должен остаться false'
     );
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([msg, receiver, sender]);
   }
 });
 
@@ -176,9 +173,7 @@ test('PATCH /messages/:id/edit не сбрасывает isEdited=false→true�
       'isEdited должен остаться true — сообщение уже было отредактировано'
     );
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([msg, receiver, sender]);
   }
 });
 
@@ -217,9 +212,7 @@ test('PATCH не позволяет превратить текст в пере�
     assert.equal(msg.content, 'original text');
     assert.equal(msg.isEdited, false);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([msg, receiver, sender]);
   }
 });
 
@@ -262,8 +255,6 @@ test('PATCH не позволяет изменить уже пересланну
     assert.equal(msg.content, sharedContent);
     assert.equal(msg.isEdited, false);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([msg, receiver, sender]);
   }
 });

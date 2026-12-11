@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Post, Comment, Message } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -83,9 +84,7 @@ test('POST /likes/:targetType/:targetId/add → 404 для чужого прив
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post]);
   }
 });
 
@@ -122,10 +121,7 @@ test('POST /likes/:targetType/:targetId/add → 404 для комментари�
     );
     assert.equal(response.status, 404);
   } finally {
-    await comment?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post, comment]);
   }
 });
 
@@ -160,10 +156,7 @@ test('POST /likes/:targetType/:targetId/add → 404 для чужого сооб
     );
     assert.equal(response.status, 404);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([sender, receiver, stranger, msg]);
   }
 });
 
@@ -190,8 +183,6 @@ test('POST /:targetType/:targetId/add → 201 для публичного пос
     });
     assert.equal(response.status, 201);
   } finally {
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post]);
   }
 });

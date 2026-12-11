@@ -4,10 +4,10 @@ const { randomUUID, createHash } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 
 const { sequelize, User, RefreshSession } = require('../../db/models');
+const { destroyByIds } = require('../../tests/helpers/cleanup');
 
 const { authMiddleware } = require('../../src/middleware/auth/authMiddleware');
 
-// Запрещает запуск в рабочей базе.
 if (
   process.env.NODE_ENV !== 'test' ||
   sequelize.getDatabaseName() !== 'socialnet_test'
@@ -19,10 +19,6 @@ after(async () => {
   await sequelize.close();
 });
 
-/**
- * Выполняет middleware и возвращает ошибку,
- * переданную в next(), либо null при успехе.
- */
 const checkAccess = (token) =>
   new Promise((resolve, reject) => {
     const req = {
@@ -38,15 +34,9 @@ const checkAccess = (token) =>
     ).catch(reject);
   });
 
-/**
- * Создаёт access JWT с указанными claims.
- */
 const createAccessToken = (id, sid) =>
   jwt.sign({ id, sid }, process.env.JWT_SECRET, { expiresIn: '15m' });
 
-/**
- * Создаёт тестовую refresh-сессию.
- */
 const createSession = (userId, expiresAt, transaction) =>
   RefreshSession.create(
     {
@@ -88,13 +78,8 @@ test('активная серверная сессия разрешает дос
 
       assert.equal(result, null);
     } finally {
-      await RefreshSession.destroy({
-        where: { id: session.id },
-      });
-
-      await User.destroy({
-        where: { id: user.id },
-      });
+      await destroyByIds(RefreshSession, session.id);
+      await destroyByIds(User, user.id);
     }
   } catch (error) {
     if (transaction && !transaction.finished) {

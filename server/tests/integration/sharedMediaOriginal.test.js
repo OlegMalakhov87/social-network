@@ -9,6 +9,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 const { sequelize, User, Friend, Video, Music } = require('../../db/models');
 
 if (
@@ -168,18 +169,6 @@ test('Оригинальные видео и треки доступны тол�
       assert.equal(deletedResponse.status, 404);
     }
   } finally {
-    if (track) {
-      await Music.destroy({ where: { id: track.id } });
-    }
-
-    if (video) {
-      await Video.destroy({ where: { id: video.id } });
-    }
-
-    if (friendship) await friendship.destroy();
-
-    await outsider?.destroy();
-    await friend?.destroy();
-    await owner?.destroy();
+    await destroyRecords([outsider, friend, owner, friendship, video, track]);
   }
 });

@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 
 const { sequelize, User, TemporaryMedia } = require('../../db/models');
 const temporaryMediaService = require('../../src/services/temporaryMediaService');
-
+const { destroyRecords, destroyByIds } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -74,7 +74,7 @@ test('registerMany создаёт временную запись с корре�
       'Срок действия не должен быть позже ожидаемого'
     );
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -126,7 +126,7 @@ test('commitMany сохраняет временную запись при от�
     assert.equal(media.userId, user.id);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -179,8 +179,7 @@ test('commitMany запрещает фиксировать чужой медиа
 
     assert.equal(media.userId, owner.id);
   } finally {
-    await anotherUser?.destroy();
-    await owner?.destroy();
+    await destroyRecords([anotherUser, owner]);
   }
 });
 
@@ -237,7 +236,7 @@ test('commitMany запрещает фиксировать просроченн�
     assert.equal(media.userId, user.id);
     assert.equal(media.expiresAt.getTime(), expiredAt.getTime());
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -285,7 +284,7 @@ test('commitMany запрещает использовать медиафайл 
     assert.equal(media.userId, user.id);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -324,7 +323,7 @@ test('commitMany отклоняет медиафайл без fieldName', async 
     assert.ok(media);
     assert.equal(media.fieldName, 'avatarUrl');
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -368,7 +367,7 @@ test('commitMany удаляет временную запись после ус�
 
     assert.equal(media, null);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -411,7 +410,7 @@ test('removeMany удаляет временный медиафайл польз
 
     assert.equal(media, null);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -465,7 +464,7 @@ test('removeMany не удаляет чужой временный медиаф�
     if (anotherUser) {
       await anotherUser.destroy();
     }
-    await owner?.destroy();
+    await destroyByIds(User, owner.id);
   }
 });
 
@@ -525,6 +524,6 @@ test('cleanupExpired удаляет просроченные записи и с�
     assert.ok(activeMedia);
     assert.equal(activeMedia.userId, user.id);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });

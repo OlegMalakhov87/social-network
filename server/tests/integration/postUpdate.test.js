@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Post } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -72,8 +73,7 @@ const setup = async () => {
 
     return { user, token, post };
   } catch (error) {
-    await post?.destroy();
-    await user?.destroy();
+    await destroyRecords([post, user]);
     throw error;
   }
 };
@@ -103,8 +103,7 @@ test('PUT /posts/:id/update не ставит isEdited, если ничего н
     const body = await response.json();
     assert.equal(body.post.isEdited, false, 'isEdited должен остаться false');
   } finally {
-    await post?.destroy();
-    await user?.destroy();
+    await destroyRecords([post, user]);
   }
 });
 
@@ -133,8 +132,7 @@ test('PUT /posts/:id/update ставит isEdited при реальном изм
     const body = await response.json();
     assert.equal(body.post.isEdited, true);
   } finally {
-    await post?.destroy();
-    await user?.destroy();
+    await destroyRecords([post, user]);
   }
 });
 
@@ -170,7 +168,6 @@ test('PUT /posts/:id/update не сбрасывает isEdited=false→true→fa
       'isEdited должен остаться true — пост уже был отредактирован'
     );
   } finally {
-    await post?.destroy();
-    await user?.destroy();
+    await destroyRecords([post, user]);
   }
 });

@@ -8,11 +8,8 @@ const {
   UsedRefreshToken,
 } = require('../../db/models');
 const refreshSessionService = require('../../src/services/refreshSessionService');
+const { destroyByIds, destroyRecords } = require('../../tests/helpers/cleanup');
 
-/**
- * Проверяет, что тесты запускаются в правильном окружении.
- * @returns {void}
- */
 if (
   process.env.NODE_ENV !== 'test' ||
   sequelize.getDatabaseName() !== 'socialnet_test'
@@ -20,18 +17,10 @@ if (
   throw new Error('Интеграционные тесты разрешены только в socialnet_test');
 }
 
-/**
- * Останавливает сервер.
- * @returns {Promise<void>}
- */
 after(async () => {
   await sequelize.close();
 });
 
-/**
- * Создает тестового пользователя.
- * @returns {Promise<User>}
- */
 const createTestUser = async () => {
   return User.create({
     name: 'Refresh Test User',
@@ -41,20 +30,16 @@ const createTestUser = async () => {
   });
 };
 
-/**
- * Хеширует refresh token.
- * @param {string} token
- * @returns {string}
- */
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
 test('Удаление пользователя каскадно удаляет его refresh-сессии', async () => {
   let user;
+  let session;
 
   try {
     user = await createTestUser();
 
-    const session = await RefreshSession.create({
+    session = await RefreshSession.create({
       userId: user.id,
       tokenHash: hashToken(randomUUID()),
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -67,14 +52,13 @@ test('Удаление пользователя каскадно удаляет 
       1
     );
 
-    await user.destroy();
+    await destroyByIds(User, user.id);
 
     const sessionAfterDeletion = await RefreshSession.findByPk(session.id);
 
     assert.equal(sessionAfterDeletion, null);
   } finally {
-    await RefreshSession.destroy({ where: { userId: user.id } });
-    await User.destroy({ where: { id: user.id } });
+    await destroyRecords([session, user]);
   }
 });
 
@@ -111,9 +95,7 @@ test('create создаёт refresh-сессию и сохраняет толь�
     assert.ok(expiresAt >= beforeCreation + sevenDaysMs);
     assert.ok(expiresAt <= afterCreation + sevenDaysMs);
   } finally {
-    await User.destroy({
-      where: { id: user.id },
-    });
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -152,7 +134,7 @@ test('rotate заменяет refresh token, сохраняя срок сесс�
       sessionBefore.expiresAt.getTime()
     );
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -179,7 +161,7 @@ test('rotate отклоняет повторное использование с
 
     assert.equal(sessionCount, 0);
   } finally {
-    await user.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -211,7 +193,7 @@ test('rotate запрещает обновление просроченной с
 
     assert.ok(session);
   } finally {
-    await user.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -252,7 +234,7 @@ test('rotate отзывает сессию при конкурентном по�
 
     assert.equal(sessionCount, 0);
   } finally {
-    await user.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -296,7 +278,7 @@ test('revoke удаляет refresh-сессию и историю исполь�
 
     assert.equal(usedTokenAfter, null);
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -350,7 +332,7 @@ test('revoke безопасно обрабатывает повторный от
       'NOT_FOUND'
     );
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });
 
@@ -399,8 +381,7 @@ test('revoke безопасно обрабатывает чужой sessionId, �
     assert.equal(otherUserSession.tokenHash, hashToken(otherUserRefreshToken));
     assert.equal(otherUserSession.id, otherUserSessionId);
   } finally {
-    await user?.destroy();
-    await otherUser?.destroy();
+    await destroyRecords([user, otherUser]);
   }
 });
 
@@ -427,6 +408,6 @@ test('устаревший refresh token: возвращается NOT_FOUND, н
     assert.equal(sessionInDb.tokenHash, hashToken(rotated.refreshToken));
     assert.notEqual(sessionInDb.tokenHash, hashToken(refreshToken));
   } finally {
-    await user?.destroy();
+    await destroyByIds(User, user.id);
   }
 });

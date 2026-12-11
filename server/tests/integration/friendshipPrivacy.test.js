@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Friend } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -82,10 +83,7 @@ test('PATCH /friends/:friendshipId/accept → 404 для постороннег�
     );
     assert.equal(response.status, 404);
   } finally {
-    await friendship?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([friendship, sender, receiver, stranger]);
   }
 });
 
@@ -115,9 +113,7 @@ test('PATCH /friends//:friendshipId/accept → 404 для blocked (не прев
     const fresh = await Friend.findByPk(friendship.id);
     assert.equal(fresh.status, 'blocked');
   } finally {
-    await friendship?.destroy();
-    await blocker?.destroy();
-    await blocked?.destroy();
+    await destroyRecords([friendship, blocker, blocked]);
   }
 });
 
@@ -145,9 +141,7 @@ test('PATCH /friends/:friendshipId/accept → 200 для pending получат�
     const fresh = await Friend.findByPk(friendship.id);
     assert.equal(fresh.status, 'accepted');
   } finally {
-    await friendship?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([friendship, sender, receiver]);
   }
 });
 
@@ -179,10 +173,7 @@ test('DELETE /friends/:friendshipId/reject → 404 для постороннег
     const fresh = await Friend.findByPk(friendship.id);
     assert.ok(fresh);
   } finally {
-    await friendship?.destroy();
-    await a?.destroy();
-    await b?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([friendship, a, b, stranger]);
   }
 });
 
@@ -210,9 +201,7 @@ test('DELETE /friends/:friendshipId/reject → 404 для blocked от забл�
     const fresh = await Friend.findByPk(friendship.id);
     assert.ok(fresh, 'Заблокированный не может снять блокировку');
   } finally {
-    await friendship?.destroy();
-    await blocker?.destroy();
-    await blocked?.destroy();
+    await destroyRecords([friendship, blocker, blocked]);
   }
 });
 
@@ -240,9 +229,7 @@ test('DELETE /friends/:friendshipId/reject → 200 для blocked от иниц�
     const fresh = await Friend.findByPk(friendship.id);
     assert.equal(fresh, null);
   } finally {
-    await friendship?.destroy().catch(() => {});
-    await blocker?.destroy();
-    await blocked?.destroy();
+    await destroyRecords([friendship, blocker, blocked]);
   }
 });
 
@@ -281,8 +268,7 @@ test('GET /friends/with-friendship-status скрывает поля приват
     assert.equal(found.birthDate, undefined);
     assert.equal(found.isPublic, undefined);
   } finally {
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger]);
   }
 });
 
@@ -322,8 +308,6 @@ test('GET /friends/with-friendship-status показывает поля прив
     assert.equal(found.job, 'friend-visible job');
     assert.equal(found.isPublic, false);
   } finally {
-    await friendship?.destroy();
-    await owner?.destroy();
-    await friend?.destroy();
+    await destroyRecords([friendship, owner, friend]);
   }
 });

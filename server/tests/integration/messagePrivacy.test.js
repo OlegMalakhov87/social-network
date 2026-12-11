@@ -7,7 +7,8 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
-const { sequelize, User, Message } = require('../../db/models');
+const { sequelize, User, Message, Friend } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -85,9 +86,7 @@ test('GET /messages/:id/shared → 200 для отправителя', async () 
     const body = await response.json();
     assert.equal(body.message.content, 'private message');
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([sender, receiver, msg]);
   }
 });
 
@@ -116,9 +115,7 @@ test('GET /messages/:id/shared → 200 для получателя', async () =>
     });
     assert.equal(response.status, 200);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([sender, receiver, msg]);
   }
 });
 
@@ -151,10 +148,7 @@ test('GET /messages/:id/shared → 404 для постороннего', async (
     const body = await response.json();
     assert.equal(body.code, 'MESSAGE_NOT_FOUND');
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([sender, receiver, stranger, msg]);
   }
 });
 
@@ -192,10 +186,7 @@ test('PATCH /messages/:id/hide → 404 для постороннего', async (
     assert.equal(fresh.deletedBySender, false);
     assert.equal(fresh.deletedByReceiver, false);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([sender, receiver, msg, stranger]);
   }
 });
 
@@ -229,9 +220,7 @@ test('PATCH /messages/:id/hide → 200 для получателя, ставит
     assert.equal(fresh.deletedBySender, false);
     assert.equal(fresh.deletedByReceiver, true);
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([sender, receiver, msg]);
   }
 });
 
@@ -262,8 +251,61 @@ test('GET /messages/:id/shared → 404 для скрытого сообщени�
     const body = await response.json();
     assert.equal(body.code, 'MESSAGE_NOT_FOUND');
   } finally {
-    await msg?.destroy();
-    await sender?.destroy();
-    await receiver?.destroy();
+    await destroyRecords([sender, receiver, msg]);
   }
 });
+
+const blockCases = [
+  ['отправитель', 'sender'],
+  ['получатель', 'receiver'],
+];
+
+for (const [roleLabel, blocker] of blockCases) {
+  test(`POST /messages/send → 403, если блокировку установил ${roleLabel}`, async () => {
+    let sender;
+    let receiver;
+    let relationship;
+
+    try {
+      sender = await createUser('sender');
+      receiver = await createUser('receiver');
+
+      relationship = await Friend.create({
+        userId: blocker === 'sender' ? sender.id : receiver.id,
+        friendId: blocker === 'sender' ? receiver.id : sender.id,
+        status: 'blocked',
+      });
+
+      const token = await signToken(sender);
+
+      const response = await fetch(`${baseUrl}/api/messages/send`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          receiverId: receiver.id,
+          content: 'Тестовое сообщение',
+        }),
+      });
+
+      assert.equal(response.status, 403);
+
+      const body = await response.json();
+
+      assert.equal(body.code, 'MESSAGE_FORBIDDEN');
+
+      const count = await Message.count({
+        where: {
+          senderId: sender.id,
+          receiverId: receiver.id,
+        },
+      });
+
+      assert.equal(count, 0);
+    } finally {
+      await destroyRecords([sender, receiver, relationship]);
+    }
+  });
+}

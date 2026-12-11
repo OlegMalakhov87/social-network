@@ -1,6 +1,6 @@
 const { Op, QueryTypes } = require('sequelize');
 
-const { sequelize, Message, User, Like } = require('../../db/models');
+const { sequelize, Message, User, Like, Friend } = require('../../db/models');
 const {
   resolveSharedMessageContent,
   isSharedEntityContent,
@@ -277,6 +277,26 @@ const messageService = {
     const receiver = await User.findByPk(receiverId, { attributes: ['id'] });
     if (!receiver) {
       throw createError('Получатель не найден', 404, 'USER_NOT_FOUND');
+    }
+
+    // Проверяет, не заблокирован ли получатель или отправитель.
+    const blockingRelation = await Friend.findOne({
+      where: {
+        status: 'blocked',
+        [Op.or]: [
+          { userId: currentUserId, friendId: receiverId },
+          { userId: receiverId, friendId: currentUserId },
+        ],
+      },
+      attributes: ['id'],
+    });
+
+    if (blockingRelation) {
+      throw createError(
+        'Отправка сообщения недоступна',
+        403,
+        'MESSAGE_FORBIDDEN'
+      );
     }
 
     // Проверяет пересылаемую сущность до сохранения сообщения.

@@ -61,17 +61,17 @@ test('GET /posts/:userId возвращает точный commentsCount без 
 
   try {
     user = await User.create({
-    name: `count-test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+      name: `count-test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
     post = await Post.create({
       userId: user.id,
@@ -81,15 +81,15 @@ test('GET /posts/:userId возвращает точный commentsCount без 
     });
 
     comments = await Promise.all(
-    Array.from({ length: 5 }, (_, i) =>
-      Comment.create({
-        userId: user.id,
-        targetType: 'Post',
-        targetId: post.id,
-        text: `comment ${i}`,
-      })
-    )
-  );
+      Array.from({ length: 5 }, (_, i) =>
+        Comment.create({
+          userId: user.id,
+          targetType: 'Post',
+          targetId: post.id,
+          text: `comment ${i}`,
+        })
+      )
+    );
 
     const response = await fetch(
       `${baseUrl}/api/posts/${user.id}?page=1&limit=30`,
@@ -125,49 +125,49 @@ test('GET /uservideolibrary возвращает commentsCount для видео
 
   try {
     user = await User.create({
-    name: `lib-test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+      name: `lib-test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
     video = await Video.create({
-    uploadedBy: user.id,
-    title: 'test video',
-    duration: 60,
-    size: 2048,
-    videoUrl: '/uploads/videos/video/test.mp4',
-    thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
-    previewUrl: '/uploads/videos/previews/test.mp4',
-    category: 'other',
-    isPublic: true,
-    viewsCount: 0,
-  });
+      uploadedBy: user.id,
+      title: 'test video',
+      duration: 60,
+      size: 2048,
+      videoUrl: '/uploads/videos/video/test.mp4',
+      thumbnailUrl: '/uploads/videos/thumbnails/test.jpg',
+      previewUrl: '/uploads/videos/previews/test.mp4',
+      category: 'other',
+      isPublic: true,
+      viewsCount: 0,
+    });
 
     library = await UserVideoLibrary.create({
-    userId: user.id,
-    videoId: video.id,
-    isFavorite: false,
-    lastWatchedAt: null,
-    viewsCount: 0,
-  });
+      userId: user.id,
+      videoId: video.id,
+      isFavorite: false,
+      lastWatchedAt: null,
+      viewsCount: 0,
+    });
 
     comments = await Promise.all(
-    Array.from({ length: 5 }, (_, i) =>
-      Comment.create({
-        userId: user.id,
-        targetType: 'Video',
-        targetId: video.id,
-        text: `comment ${i}`,
-      })
-    )
-  );
+      Array.from({ length: 5 }, (_, i) =>
+        Comment.create({
+          userId: user.id,
+          targetType: 'Video',
+          targetId: video.id,
+          text: `comment ${i}`,
+        })
+      )
+    );
 
     const response = await fetch(
       `${baseUrl}/api/uservideolibrary?page=1&limit=30&sortKey=dateDesc`,
@@ -201,48 +201,48 @@ test('GET /usermusiclibrary  возвращает commentsCount для трек�
 
   try {
     user = await User.create({
-    name: `lib-test-${randomUUID()}`,
-    email: createTestEmail(),
-    passwordHash: await bcrypt.hash('test-password', 4),
-  });
+      name: `lib-test-${randomUUID()}`,
+      email: createTestEmail(),
+      passwordHash: await bcrypt.hash('test-password', 4),
+    });
 
-  const { sessionId } = await refreshSessionService.create(user.id);
-  const token = jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+    const { sessionId } = await refreshSessionService.create(user.id);
+    const token = jwt.sign(
+      { id: user.id, sid: sessionId },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
     track = await Music.create({
-    uploadedBy: user.id,
-    title: 'test track',
-    artist: 'test artist',
-    duration: 60,
-    size: 2048,
-    audioUrl: '/uploads/music/tracks/test.mp3',
-    coverUrl: '/uploads/music/covers/test.jpg',
-    category: 'other',
-    isPublic: true,
-    playsCount: 0,
-  });
+      uploadedBy: user.id,
+      title: 'test track',
+      artist: 'test artist',
+      duration: 60,
+      size: 2048,
+      audioUrl: '/uploads/music/tracks/test.mp3',
+      coverUrl: '/uploads/music/covers/test.jpg',
+      category: 'other',
+      isPublic: true,
+      playsCount: 0,
+    });
 
     library = await UserMusicLibrary.create({
-    userId: user.id,
-    trackId: track.id,
-    isFavorite: false,
-    playsCount: 0,
-  });
+      userId: user.id,
+      trackId: track.id,
+      isFavorite: false,
+      playsCount: 0,
+    });
 
     comments = await Promise.all(
-    Array.from({ length: 5 }, (_, i) =>
-      Comment.create({
-        userId: user.id,
-        targetType: 'Music',
-        targetId: track.id,
-        text: `comment ${i}`,
-      })
-    )
-  );
+      Array.from({ length: 5 }, (_, i) =>
+        Comment.create({
+          userId: user.id,
+          targetType: 'Music',
+          targetId: track.id,
+          text: `comment ${i}`,
+        })
+      )
+    );
 
     const response = await fetch(
       `${baseUrl}/api/usermusiclibrary?page=1&limit=30&sortKey=dateDesc`,

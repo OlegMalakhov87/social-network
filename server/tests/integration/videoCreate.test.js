@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 
-const { sequelize, User, Video, TemporaryMedia } = require('../../db/models');
+const { sequelize, User, Video } = require('../../db/models');
 
 const videoService = require('../../src/services/videoService');
 const temporaryMediaService = require('../../src/services/temporaryMediaService');
-const { destroyRecords, runCleanup } = require('../helpers/cleanup');
+const { destroyRecords } = require('../helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -30,9 +30,6 @@ const createUser = async (name) =>
 test('Нельзя создать видео с чужим временным видеофайлом', async () => {
   let owner;
   let uploader;
-  let videoUrl;
-
-  const urls = [];
 
   try {
     owner = await createUser('video-owner');
@@ -40,11 +37,9 @@ test('Нельзя создать видео с чужим временным в
 
     const uniqueId = randomUUID();
 
-    videoUrl = `/uploads/videos/video/${uniqueId}.mp4`;
+    const videoUrl = `/uploads/videos/video/${uniqueId}.mp4`;
     const previewUrl = `/uploads/videos/previews/${uniqueId}.mp4`;
     const thumbnailUrl = `/uploads/videos/thumbnails/${uniqueId}.jpg`;
-
-    urls.push(videoUrl, previewUrl, thumbnailUrl);
 
     await temporaryMediaService.registerMany([
       {
@@ -92,13 +87,6 @@ test('Нельзя создать видео с чужим временным в
 
     assert.equal(savedVideos, 0);
   } finally {
-    await runCleanup([
-      () => (videoUrl ? Video.destroy({ where: { videoUrl } }) : undefined),
-      () =>
-        urls.length
-          ? TemporaryMedia.destroy({ where: { url: urls } })
-          : undefined,
-      () => destroyRecords([uploader, owner]),
-    ]);
+    await destroyRecords([owner, uploader]);
   }
 });

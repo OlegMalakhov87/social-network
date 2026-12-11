@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Post, Comment } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -90,10 +91,7 @@ test('GET /comments/posts/:id → 200 для публичного поста', a
     const body = await response.json();
     assert.equal(body.comments[0].text, 'comment');
   } finally {
-    await comment?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post, comment]);
   }
 });
 
@@ -129,10 +127,7 @@ test('GET /comments/posts/:id → 404 для чужого приватного �
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await comment?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post, comment]);
   }
 });
 
@@ -168,10 +163,7 @@ test('GET /comments/:id/shared → 200 для комментария публи�
     const body = await response.json();
     assert.equal(body.comment.text, 'comment');
   } finally {
-    await comment?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post, comment]);
   }
 });
 
@@ -207,9 +199,6 @@ test('GET /comments/:id/shared → 404 для комментария к прив
     const body = await response.json();
     assert.equal(body.code, 'ENTITY_NOT_FOUND');
   } finally {
-    await comment?.destroy();
-    await post?.destroy();
-    await owner?.destroy();
-    await stranger?.destroy();
+    await destroyRecords([owner, stranger, post, comment]);
   }
 });

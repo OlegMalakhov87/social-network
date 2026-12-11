@@ -7,6 +7,7 @@ const { randomUUID } = require('node:crypto');
 const { sequelize, User, Music } = require('../../db/models');
 const mediaCleanupService = require('../../src/services/mediaCleanupService');
 const { MEDIA_ROOT } = require('../../config/mediaUploadConfig');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -53,7 +54,6 @@ test('collectUsedFiles пропускает нераспознанные URL и 
       'Валидный URL должен попасть в usedFiles'
     );
   } finally {
-    await track?.destroy();
-    await user?.destroy();
+    await destroyRecords([track, user]);
   }
 });

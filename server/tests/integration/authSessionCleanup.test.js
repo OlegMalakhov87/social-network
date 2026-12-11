@@ -11,7 +11,6 @@ const {
 
 const authSessionCleanupService = require('../../src/services/authSessionCleanupService');
 
-// Запрещает запуск в рабочей базе.
 if (
   process.env.NODE_ENV !== 'test' ||
   sequelize.getDatabaseName() !== 'socialnet_test'

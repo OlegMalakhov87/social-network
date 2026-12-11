@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Comment } = require('../../db/models');
+const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -72,8 +73,7 @@ const setup = async () => {
 
     return { user, token, comment };
   } catch (error) {
-    await comment?.destroy();
-    await user?.destroy();
+    await destroyRecords([user, comment]);
     throw error;
   }
 };
@@ -110,8 +110,7 @@ test('PATCH /comments/:commentId/update не ставит isEdited, если н�
       'isEdited должен остаться false'
     );
   } finally {
-    await comment?.destroy();
-    await user?.destroy();
+    await destroyRecords([user, comment]);
   }
 });
 
@@ -144,8 +143,7 @@ test('PATCH /comments/:commentId/update ставит isEdited при реаль�
     assert.equal(body.comment.isEdited, true);
     assert.equal(body.comment.text, 'changed comment');
   } finally {
-    await comment?.destroy();
-    await user?.destroy();
+    await destroyRecords([user, comment]);
   }
 });
 
@@ -182,7 +180,6 @@ test('PATCH /comments/:commentId/update не сбрасывает isEdited=false
       'isEdited должен остаться true — комментарий уже был отредактирован'
     );
   } finally {
-    await comment?.destroy();
-    await user?.destroy();
+    await destroyRecords([user, comment]);
   }
 });
