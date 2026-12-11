@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import { getMessageActions } from '..';
+import { useNotify } from '../../../shared/hooks';
+import { getApiErrorDisplay } from '../../../shared/lib';
 import {
   Button,
   ButtonGroup,
@@ -46,6 +48,9 @@ export const Message = ({
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(message.content);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const notify = useNotify();
 
   if (!message?.id) return null;
 
@@ -59,11 +64,26 @@ export const Message = ({
     setIsEditing(false);
   };
 
-  const handleSaveEdit = () => {
-    if (editText.trim() && isEditing) {
-      onUpdate?.(message.id, editText.trim());
+  const handleSaveEdit = async () => {
+    const content = editText.trim();
+
+    if (!content || !isEditing || isSaving || !onUpdate) return;
+
+    setIsSaving(true);
+
+    try {
+      const saved = await onUpdate(message.id, content);
+
+      if (saved !== false) {
+        setIsEditing(false);
+      }
+    } catch (error) {
+      notify.error(
+        getApiErrorDisplay(error, 'Ошибка редактирования сообщения')
+      );
+    } finally {
+      setIsSaving(false);
     }
-    handleCancelEdit();
   };
 
   const actions = getMessageActions({
@@ -76,9 +96,22 @@ export const Message = ({
     onShare: () => onShareEntity?.(message),
   });
 
-  const handleConfirmDelete = () => {
-    onDelete?.(message.id);
-    setShowDeleteDialog(false);
+  const handleConfirmDelete = async () => {
+    if (!onDelete || isDeleting) return;
+
+    setIsDeleting(true);
+
+    try {
+      const deleted = await onDelete(message.id);
+
+      if (deleted !== false) {
+        setShowDeleteDialog(false);
+      }
+    } catch (error) {
+      notify.error(getApiErrorDisplay(error, 'Ошибка удаления сообщения'));
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -105,16 +138,22 @@ export const Message = ({
                 onChange={(e) => setEditText(e.target.value)}
                 rows={3}
                 autoFocus
+                disabled={isSaving}
                 className={style.editInput}
               />
               <ButtonGroup align="end" className={style.editActions}>
-                <Button variant="ghost" size="sm" onClick={handleCancelEdit}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleCancelEdit}
+                  disabled={isSaving}
+                >
                   Отмена
                 </Button>
                 <Button
                   size="sm"
                   onClick={handleSaveEdit}
-                  disabled={!editText.trim()}
+                  disabled={!editText.trim() || isSaving}
                 >
                   Сохранить
                 </Button>
@@ -169,6 +208,7 @@ export const Message = ({
         isOpen={showDeleteDialog}
         onClose={() => setShowDeleteDialog(false)}
         onConfirm={handleConfirmDelete}
+        loading={isDeleting}
         title="Удалить сообщение?"
         description="Это действие нельзя отменить."
         confirmText="Удалить"

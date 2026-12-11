@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
-import { updateMessageApi } from '../../../entities/dialog';
+import { hideMessageApi, updateMessageApi } from '../../../entities/dialog';
 
 import { useDialogsActions } from './useDialogsActions';
 
@@ -17,18 +17,17 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('Редактирование обновляет существующее сообщение, не удаляя его', async () => {
-  const serverMessage = {
-    id: 42,
-    content: 'Исправленный текст',
-    isEdited: true,
-    updatedAt: '2026-12-11T12:00:00.000Z',
+const renderActions = () => {
+  const callbacks = {
+    addOptimistic: jest.fn(),
+    replaceOptimistic: jest.fn(),
+    removeOptimistic: jest.fn(),
+    updateMessageInState: jest.fn(),
+    refetchDialogs: jest.fn(),
+    refetchMessages: jest.fn(),
+    getSharedEntity: jest.fn(),
+    clearSharedEntity: jest.fn(),
   };
-
-  updateMessageApi.mockResolvedValue(serverMessage);
-
-  const updateMessageInState = jest.fn();
-  const replaceOptimistic = jest.fn();
 
   const store = configureStore({
     reducer: {
@@ -43,17 +42,32 @@ test('Редактирование обновляет существующее �
   const { result } = renderHook(
     () =>
       useDialogsActions(
-        jest.fn(),
-        replaceOptimistic,
-        jest.fn(),
-        updateMessageInState,
-        jest.fn(),
-        jest.fn(),
-        jest.fn(),
-        jest.fn()
+        callbacks.addOptimistic,
+        callbacks.replaceOptimistic,
+        callbacks.removeOptimistic,
+        callbacks.updateMessageInState,
+        callbacks.refetchDialogs,
+        callbacks.refetchMessages,
+        callbacks.getSharedEntity,
+        callbacks.clearSharedEntity
       ),
     { wrapper }
   );
+
+  return { result, ...callbacks };
+};
+
+test('Редактирование обновляет существующее сообщение, не удаляя его', async () => {
+  const serverMessage = {
+    id: 42,
+    content: 'Исправленный текст',
+    isEdited: true,
+    updatedAt: '2026-12-11T12:00:00.000Z',
+  };
+
+  updateMessageApi.mockResolvedValue(serverMessage);
+
+  const { result, updateMessageInState, replaceOptimistic } = renderActions();
 
   await act(async () => {
     await result.current.updateMessage(42, 'Исправленный текст');
@@ -64,4 +78,36 @@ test('Редактирование обновляет существующее �
   expect(updateMessageInState).toHaveBeenLastCalledWith(42, serverMessage);
 
   expect(replaceOptimistic).not.toHaveBeenCalled();
+});
+
+test('Не изменяет сообщение при ошибке редактирования', async () => {
+  updateMessageApi.mockRejectedValue(new Error('Network Error'));
+
+  const { result, updateMessageInState, refetchMessages } = renderActions();
+
+  await act(async () => {
+    await expect(
+      result.current.updateMessage(42, 'Новый текст')
+    ).rejects.toMatchObject({
+      message: 'Network Error',
+    });
+  });
+
+  expect(updateMessageInState).not.toHaveBeenCalled();
+  expect(refetchMessages).not.toHaveBeenCalled();
+});
+
+test('Не скрывает сообщение при ошибке удаления', async () => {
+  hideMessageApi.mockRejectedValue(new Error('Network Error'));
+
+  const { result, removeOptimistic, refetchMessages } = renderActions();
+
+  await act(async () => {
+    await expect(result.current.deleteMessage(42)).rejects.toMatchObject({
+      message: 'Network Error',
+    });
+  });
+
+  expect(removeOptimistic).not.toHaveBeenCalled();
+  expect(refetchMessages).not.toHaveBeenCalled();
 });

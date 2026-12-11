@@ -91,19 +91,17 @@ export const useDialogsActions = (
     async (messageId) => {
       if (!messageId) return false;
 
-      removeOptimistic?.(messageId);
-
       try {
         await hideMessageApi(messageId);
 
+        removeOptimistic?.(messageId);
         refetchDialogs?.();
         return true;
       } catch (error) {
-        refetchMessages?.();
         throw parseApiError(error, 'Ошибка удаления сообщения');
       }
     },
-    [removeOptimistic, refetchMessages, refetchDialogs]
+    [removeOptimistic, refetchDialogs]
   );
 
   /**
@@ -115,25 +113,19 @@ export const useDialogsActions = (
    */
   const updateMessage = useCallback(
     async (messageId, content) => {
-      if (!content || !messageId) return false;
-
-      updateMessageInState(messageId, {
-        content: content.trim(),
-        isEdited: true,
-        updatedAt: new Date().toISOString(),
-      });
+      const trimmedContent = content?.trim();
+      if (!trimmedContent || !messageId) return false;
 
       try {
-        const result = await updateMessageApi(messageId, content.trim());
+        const result = await updateMessageApi(messageId, trimmedContent);
 
         updateMessageInState(messageId, result);
         return true;
       } catch (error) {
-        refetchMessages?.();
         throw parseApiError(error, 'Ошибка редактирования сообщения');
       }
     },
-    [updateMessageInState, refetchMessages]
+    [updateMessageInState]
   );
 
   /**
