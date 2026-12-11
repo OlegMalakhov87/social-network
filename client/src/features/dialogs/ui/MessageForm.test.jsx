@@ -31,3 +31,33 @@ test('Не очищает текст, если отправка не выпол�
   expect(input).toHaveValue('Привет!');
   expect(onSubmit).toHaveBeenCalledWith(42, 'Привет!');
 });
+
+test('Очищает поле после успешной отправки', async () => {
+  const onSubmit = jest.fn().mockResolvedValue(true);
+
+  render(
+    <ToastProvider>
+      <MessageForm partnerId={42} onSubmit={onSubmit} />
+    </ToastProvider>
+  );
+
+  const input = screen.getByPlaceholderText('Написать сообщение...');
+
+  fireEvent.change(input, {
+    target: { value: 'Привет!' },
+  });
+
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Отправить сообщение',
+    })
+  );
+
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith(42, 'Привет!');
+  });
+
+  await waitFor(() => {
+    expect(input).toHaveValue('');
+  });
+});
