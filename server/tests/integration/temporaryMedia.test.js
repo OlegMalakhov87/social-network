@@ -415,14 +415,12 @@ test('removeMany удаляет временный медиафайл польз
 });
 
 test('removeMany не удаляет чужой временный медиафайл', async () => {
-  let uniqueId;
-  let url;
   let owner;
   let anotherUser;
 
   try {
-    uniqueId = `${Date.now()}-${process.pid}`;
-    url = `/uploads/test/foreign-remove-${uniqueId}.png`;
+    const uniqueId = `${Date.now()}-${process.pid}`;
+    const url = `/uploads/test/foreign-remove-${uniqueId}.png`;
     owner = await User.create({
       name: 'Media Owner',
       email: `remove-owner-${uniqueId}@example.com`,

@@ -58,7 +58,9 @@ test('Удаление пользователя каскадно удаляет 
 
     assert.equal(sessionAfterDeletion, null);
   } finally {
-    await destroyRecords([session, user]);
+    if (!user?.destroyed) {
+      await destroyRecords([session, user]);
+    }
   }
 });
 
