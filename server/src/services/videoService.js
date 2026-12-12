@@ -18,6 +18,7 @@ const {
   deleteEntityWithRelations,
 } = require('../utils/deleteEntityWithRelations');
 const { assertEntityVisible } = require('../utils/assertEntityVisible');
+const { getBlockedUserIds } = require('../utils/getBlockedUserIds');
 
 // Ограничивает сортировку известными полями и закрывает подстановку SQL.
 const SORT_MAP = {
@@ -62,6 +63,14 @@ const videoService = {
     sortKey = 'dateDesc',
   } = {}) {
     const where = { isPublic: true }; // По умолчанию показываем только публичные.
+
+    const blockedUserIds = await getBlockedUserIds(currentUserId);
+
+    if (blockedUserIds.length > 0) {
+      where.uploadedBy = {
+        [Op.notIn]: blockedUserIds,
+      };
+    }
 
     const sort = SORT_MAP[sortKey] || SORT_MAP.dateDesc;
 
