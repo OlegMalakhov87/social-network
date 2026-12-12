@@ -1,19 +1,13 @@
 const { Op } = require('sequelize');
 
-const {
-  UserVideoLibrary,
-  Video,
-  User,
-  Like,
-  Comment,
-  Friend,
-} = require('../../db/models');
+const { UserVideoLibrary, Video, User } = require('../../db/models');
 const { sequelize } = require('../../db/models');
 const { createError } = require('../utils/createError');
 const { commentsCountLiteral } = require('../utils/commentsCountLiteral');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
 const { fetchLikedIds } = require('../utils/fetchLikedIds');
 const { assertEntityVisible } = require('../utils/assertEntityVisible');
+const { getLibraryMediaWhere } = require('../utils/getLibraryMediaWhere');
 
 /**
  * Ограничивает сортировку известными полями и закрывает подстановку SQL.
@@ -118,33 +112,10 @@ const userVideoLibraryService = {
     limit = 30,
     sortKey = 'dateDesc',
   } = {}) {
-    let isFriend = false;
-    if (currentUserId && currentUserId !== profileUserId) {
-      const friendship = await Friend.findOne({
-        where: {
-          [Op.or]: [
-            {
-              userId: currentUserId,
-              friendId: profileUserId,
-              status: 'accepted',
-            },
-            {
-              userId: profileUserId,
-              friendId: currentUserId,
-              status: 'accepted',
-            },
-          ],
-        },
-      });
-      isFriend = !!friendship;
-    }
-
-    const videoWhere = {};
-    // Если текущий пользователь не просматривает свой профиль, то добавляет условие приватности.
-    if (currentUserId !== profileUserId) {
-      videoWhere[Op.or] = [{ isPublic: true }];
-      if (isFriend) videoWhere[Op.or].push({ isPublic: false });
-    }
+    const videoWhere = await getLibraryMediaWhere({
+      currentUserId,
+      profileUserId,
+    });
 
     const { count, rows: libraryEntries } =
       await UserVideoLibrary.findAndCountAll({

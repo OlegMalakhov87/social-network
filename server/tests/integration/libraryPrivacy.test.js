@@ -13,6 +13,7 @@ const {
   Music,
   Video,
   UserMusicLibrary,
+  UserVideoLibrary,
   Friend,
 } = require('../../db/models');
 const { destroyRecords } = require('../../tests/helpers/cleanup');
@@ -338,6 +339,113 @@ test('Чужая музыкальная библиотека учитывает 
     );
 
     // Обратная блокировка B запрещает просмотр всей библиотеки.
+    await Friend.create({
+      userId: b.id,
+      friendId: a.id,
+      status: 'blocked',
+    });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 404);
+    assert.equal(result.body.code, 'USER_NOT_FOUND');
+  } finally {
+    await destroyRecords([a, b, c]);
+  }
+});
+
+test('Чужая видеобиблиотека учитывает права авторов и блокировки', async () => {
+  let a;
+  let b;
+  let c;
+
+  try {
+    a = await createUser('video-viewer');
+    b = await createUser('video-library-owner');
+    c = await createUser('video-author');
+
+    const token = await signToken(a);
+
+    const createVideo = (uploadedBy, title, isPublic) =>
+      Video.create({
+        uploadedBy,
+        title,
+        duration: 45,
+        size: 4096,
+        videoUrl: `/uploads/videos/video/${randomUUID()}.mp4`,
+        thumbnailUrl: `/uploads/videos/thumbnails/${randomUUID()}.jpg`,
+        previewUrl: `/uploads/videos/previews/${randomUUID()}.mp4`,
+        category: 'general',
+        isPublic,
+        viewsCount: 0,
+      });
+
+    const publicB = await createVideo(b.id, 'Видео B', true);
+    const publicC = await createVideo(c.id, 'Публичное видео C', true);
+    const privateC = await createVideo(c.id, 'Приватное видео C', false);
+
+    await UserVideoLibrary.bulkCreate([
+      { userId: b.id, videoId: publicB.id },
+      { userId: b.id, videoId: publicC.id },
+      { userId: b.id, videoId: privateC.id },
+    ]);
+
+    // A дружит с владельцем библиотеки B.
+    await Friend.create({
+      userId: a.id,
+      friendId: b.id,
+      status: 'accepted',
+    });
+
+    const getLibrary = async () => {
+      const response = await fetch(
+        `${baseUrl}/api/uservideolibrary/${b.id}?page=1&limit=10`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      return {
+        status: response.status,
+        body: await response.json(),
+      };
+    };
+
+    // Доступны публичные видео B и C, но не приватное C.
+    let result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      new Set(result.body.videos.map((video) => video.id)),
+      new Set([publicB.id, publicC.id])
+    );
+    assert.equal(result.body.pagination.totalVideos, 2);
+
+    // Дружба с C открывает его приватное видео.
+    const relationAC = await Friend.create({
+      userId: a.id,
+      friendId: c.id,
+      status: 'accepted',
+    });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.equal(result.body.pagination.totalVideos, 3);
+
+    // Блокировка C скрывает даже его публичное видео.
+    await relationAC.update({ status: 'blocked' });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      result.body.videos.map((video) => video.id),
+      [publicB.id]
+    );
+    assert.equal(result.body.pagination.totalVideos, 1);
+
+    // Блокировка владельца библиотеки запрещает весь запрос.
     await Friend.create({
       userId: b.id,
       friendId: a.id,
