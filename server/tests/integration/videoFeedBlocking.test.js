@@ -51,15 +51,20 @@ test('Лента видео исключает авторов с блокиро�
     authorA = await createUser('author-a');
     authorB = await createUser('author-b');
 
-    const ownVideo = await createVideo(viewer.id, 'Моё видео');
-    await createVideo(authorA.id, 'Видео A');
-    await createVideo(authorB.id, 'Видео B');
+    const searchTerm = `feed-${randomUUID()}`;
 
-    const before = await videoService.getVideos({
+    const ownVideo = await createVideo(viewer.id, `${searchTerm} own`);
+    await createVideo(authorA.id, `${searchTerm} A`);
+    await createVideo(authorB.id, `${searchTerm} B`);
+
+    const query = {
       currentUserId: viewer.id,
       page: 1,
       limit: 10,
-    });
+      q: searchTerm,
+    };
+
+    const before = await videoService.getVideos(query);
 
     assert.equal(before.pagination.totalVideos, 3);
 
@@ -77,11 +82,7 @@ test('Лента видео исключает авторов с блокиро�
       status: 'blocked',
     });
 
-    const result = await videoService.getVideos({
-      currentUserId: viewer.id,
-      page: 1,
-      limit: 10,
-    });
+    const result = await videoService.getVideos(query);
 
     assert.deepEqual(
       result.videos.map((video) => video.id),
