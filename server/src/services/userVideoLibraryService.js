@@ -35,6 +35,11 @@ const userVideoLibraryService = {
     limit = 30,
     sortKey = 'dateDesc',
   } = {}) {
+    const videoWhere = await getLibraryMediaWhere({
+      currentUserId,
+      profileUserId: currentUserId,
+    });
+
     const { count, rows: libraryEntries } =
       await UserVideoLibrary.findAndCountAll({
         where: { userId: currentUserId },
@@ -42,6 +47,8 @@ const userVideoLibraryService = {
           {
             model: Video,
             as: 'video',
+            where: videoWhere,
+            required: true,
             attributes: {
               include: [
                 [commentsCountLiteral('Video', 'video'), 'commentsCount'],

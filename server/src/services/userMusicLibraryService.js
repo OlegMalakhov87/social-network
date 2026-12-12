@@ -36,6 +36,11 @@ const userMusicLibraryService = {
     limit = 30,
     sortKey = 'dateDesc',
   } = {}) {
+    const trackWhere = await getLibraryMediaWhere({
+      currentUserId,
+      profileUserId: currentUserId,
+    });
+
     const { count, rows: libraryEntries } =
       await UserMusicLibrary.findAndCountAll({
         where: { userId: currentUserId },
@@ -43,6 +48,8 @@ const userMusicLibraryService = {
           {
             model: Music,
             as: 'track',
+            where: trackWhere,
+            required: true,
             attributes: {
               include: [
                 [commentsCountLiteral('Music', 'track'), 'commentsCount'],
