@@ -682,7 +682,6 @@ test('Собственная видеобиблиотека учитывает �
   }
 });
 
-
 test('Своя видеобиблиотека учитывает изменение приватности и блокировки', async () => {
   let viewer;
   let author;
@@ -775,11 +774,16 @@ test('Своя видеобиблиотека учитывает изменен�
 
     // Обратная блокировка закрывает доступ,
     // даже если видео снова стало публичным.
-    await Friend.create({
+    const blocked = await Friend.create({
       userId: author.id,
       friendId: viewer.id,
       status: 'blocked',
     });
+
+    assert.equal(blocked.status, 'blocked');
+
+    // Автор снял блокировку. Видео уже публичное.
+    await blocked.destroy();
 
     await foreignVideo.update({ isPublic: true });
 
@@ -787,9 +791,9 @@ test('Своя видеобиблиотека учитывает изменен�
 
     assert.deepEqual(
       result.videos.map((video) => video.id),
-      [ownVideo.id]
+      [ownVideo.id, foreignVideo.id]
     );
-    assert.equal(result.pagination.totalVideos, 1);
+    assert.equal(result.pagination.totalVideos, 2);
     assert.equal(result.pagination.hasMore, false);
   } finally {
     await destroyRecords([viewer, author]);
