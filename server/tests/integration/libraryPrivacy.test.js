@@ -681,3 +681,117 @@ test('Собственная видеобиблиотека учитывает �
     await destroyRecords([owner, author]);
   }
 });
+
+
+test('Своя видеобиблиотека учитывает изменение приватности и блокировки', async () => {
+  let viewer;
+  let author;
+
+  try {
+    viewer = await createUser('video-library-viewer');
+    author = await createUser('video-library-author');
+
+    const token = await signToken(viewer);
+
+    const createVideo = (uploadedBy, title, isPublic) =>
+      Video.create({
+        uploadedBy,
+        title,
+        duration: 45,
+        size: 4096,
+        videoUrl: `/uploads/videos/video/${randomUUID()}.mp4`,
+        thumbnailUrl: `/uploads/videos/thumbnails/${randomUUID()}.jpg`,
+        previewUrl: `/uploads/videos/previews/${randomUUID()}.mp4`,
+        category: 'general',
+        isPublic,
+      });
+
+    const ownVideo = await createVideo(
+      viewer.id,
+      'Своё приватное видео',
+      false
+    );
+
+    const foreignVideo = await createVideo(
+      author.id,
+      'Сохранённое чужое видео',
+      true
+    );
+
+    await UserVideoLibrary.bulkCreate([
+      { userId: viewer.id, videoId: ownVideo.id },
+      { userId: viewer.id, videoId: foreignVideo.id },
+    ]);
+
+    const getLibrary = async () => {
+      const response = await fetch(
+        `${baseUrl}/api/uservideolibrary/?page=1&limit=10`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+
+    // Оба видео первоначально доступны.
+    let result = await getLibrary();
+
+    assert.deepEqual(
+      new Set(result.videos.map((video) => video.id)),
+      new Set([ownVideo.id, foreignVideo.id])
+    );
+    assert.equal(result.pagination.totalVideos, 2);
+
+    // Автор делает чужое видео приватным.
+    await foreignVideo.update({ isPublic: false });
+
+    result = await getLibrary();
+
+    assert.deepEqual(
+      result.videos.map((video) => video.id),
+      [ownVideo.id]
+    );
+    assert.equal(result.pagination.totalVideos, 1);
+
+    // Запись библиотеки сохраняется.
+    assert.equal(
+      await UserVideoLibrary.count({
+        where: { userId: viewer.id },
+      }),
+      2
+    );
+
+    // Дружба возвращает доступ к приватному видео.
+    await Friend.create({
+      userId: viewer.id,
+      friendId: author.id,
+      status: 'accepted',
+    });
+
+    result = await getLibrary();
+    assert.equal(result.pagination.totalVideos, 2);
+
+    // Обратная блокировка закрывает доступ,
+    // даже если видео снова стало публичным.
+    await Friend.create({
+      userId: author.id,
+      friendId: viewer.id,
+      status: 'blocked',
+    });
+
+    await foreignVideo.update({ isPublic: true });
+
+    result = await getLibrary();
+
+    assert.deepEqual(
+      result.videos.map((video) => video.id),
+      [ownVideo.id]
+    );
+    assert.equal(result.pagination.totalVideos, 1);
+    assert.equal(result.pagination.hasMore, false);
+  } finally {
+    await destroyRecords([viewer, author]);
+  }
+});
