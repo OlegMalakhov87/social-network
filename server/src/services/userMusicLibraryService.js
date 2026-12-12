@@ -1,13 +1,6 @@
 const { Op } = require('sequelize');
 
-const {
-  UserMusicLibrary,
-  Music,
-  User,
-  Like,
-  Comment,
-  Friend,
-} = require('../../db/models');
+const { UserMusicLibrary, Music, User } = require('../../db/models');
 const { sequelize } = require('../../db/models');
 const { createError } = require('../utils/createError');
 const { commentsCountLiteral } = require('../utils/commentsCountLiteral');
