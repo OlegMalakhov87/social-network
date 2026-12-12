@@ -7,7 +7,14 @@ const { randomUUID } = require('node:crypto');
 const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
-const { sequelize, User, Music, Video } = require('../../db/models');
+const {
+  sequelize,
+  User,
+  Music,
+  Video,
+  UserMusicLibrary,
+  Friend,
+} = require('../../db/models');
 const { destroyRecords } = require('../../tests/helpers/cleanup');
 
 if (
@@ -228,5 +235,120 @@ test('POST /uservideolibrary/:videoId/add → 201 для публичного в
     );
   } finally {
     await destroyRecords([video, owner, stranger]);
+  }
+});
+
+test('Чужая музыкальная библиотека учитывает права авторов и блокировки', async () => {
+  let a;
+  let b;
+  let c;
+
+  try {
+    a = await createUser('viewer');
+    b = await createUser('library-owner');
+    c = await createUser('track-author');
+
+    const token = await signToken(a);
+
+    const publicTrack = await Music.create({
+      uploadedBy: b.id,
+      title: 'Публичный трек B',
+      artist: 'Test Artist',
+      duration: 120,
+      size: 4096,
+      audioUrl: `/uploads/music/tracks/${randomUUID()}.mp3`,
+      category: 'other',
+      isPublic: true,
+    });
+
+    const privateTrack = await Music.create({
+      uploadedBy: c.id,
+      title: 'Приватный трек C',
+      artist: 'Test Artist',
+      duration: 120,
+      size: 4096,
+      audioUrl: `/uploads/music/tracks/${randomUUID()}.mp3`,
+      category: 'other',
+      isPublic: false,
+    });
+
+    await UserMusicLibrary.bulkCreate([
+      { userId: b.id, trackId: publicTrack.id },
+      { userId: b.id, trackId: privateTrack.id },
+    ]);
+
+    // A дружит с владельцем библиотеки B.
+    await Friend.create({
+      userId: a.id,
+      friendId: b.id,
+      status: 'accepted',
+    });
+
+    const getLibrary = async () => {
+      const response = await fetch(
+        `${baseUrl}/api/usermusiclibrary/${b.id}?page=1&limit=10`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      return {
+        status: response.status,
+        body: await response.json(),
+      };
+    };
+
+    // Дружба с B не открывает приватный трек C.
+    let result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      result.body.tracks.map((track) => track.id),
+      [publicTrack.id]
+    );
+    assert.equal(result.body.pagination.totalTracks, 1);
+
+    // Теперь A также дружит с автором C.
+    const relationAC = await Friend.create({
+      userId: a.id,
+      friendId: c.id,
+      status: 'accepted',
+    });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      new Set(result.body.tracks.map((track) => track.id)),
+      new Set([publicTrack.id, privateTrack.id])
+    );
+    assert.equal(result.body.pagination.totalTracks, 2);
+
+    // Блокировка C снова закрывает доступ к его треку.
+    await relationAC.update({ status: 'blocked' });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      result.body.tracks.map((track) => track.id),
+      [publicTrack.id]
+    );
+
+    // Обратная блокировка B запрещает просмотр всей библиотеки.
+    await Friend.create({
+      userId: b.id,
+      friendId: a.id,
+      status: 'blocked',
+    });
+
+    result = await getLibrary();
+
+    assert.equal(result.status, 404);
+    assert.equal(result.body.code, 'USER_NOT_FOUND');
+  } finally {
+    await destroyRecords([a, b, c]);
   }
 });

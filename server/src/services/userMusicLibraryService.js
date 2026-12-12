@@ -14,6 +14,7 @@ const { commentsCountLiteral } = require('../utils/commentsCountLiteral');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
 const { fetchLikedIds } = require('../utils/fetchLikedIds');
 const { assertEntityVisible } = require('../utils/assertEntityVisible');
+const { getLibraryMediaWhere } = require('../utils/getLibraryMediaWhere');
 
 /**
  * Ограничивает сортировку известными полями и закрывает подстановку SQL.
@@ -118,33 +119,10 @@ const userMusicLibraryService = {
     limit = 30,
     sortKey = 'dateDesc',
   } = {}) {
-    let isFriend = false;
-    if (currentUserId && currentUserId !== profileUserId) {
-      const friendship = await Friend.findOne({
-        where: {
-          [Op.or]: [
-            {
-              userId: currentUserId,
-              friendId: profileUserId,
-              status: 'accepted',
-            },
-            {
-              userId: profileUserId,
-              friendId: currentUserId,
-              status: 'accepted',
-            },
-          ],
-        },
-      });
-      isFriend = !!friendship;
-    }
-
-    const trackWhere = {};
-    // Если текущий пользователь не просматривает свой профиль, то добавляет условие приватности.
-    if (currentUserId !== profileUserId) {
-      trackWhere[Op.or] = [{ isPublic: true }];
-      if (isFriend) trackWhere[Op.or].push({ isPublic: false });
-    }
+    const trackWhere = await getLibraryMediaWhere({
+      currentUserId,
+      profileUserId,
+    });
 
     const { count, rows: libraryEntries } =
       await UserMusicLibrary.findAndCountAll({
