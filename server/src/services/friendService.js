@@ -1,7 +1,25 @@
 const { Op } = require('sequelize');
 
-const { Friend, User } = require('../../db/models');
+const { sequelize, Friend, User } = require('../../db/models');
 const { createError } = require('../utils/createError');
+
+/**
+ * Возвращает приоритет связи.
+ *
+ * @param {string} status - Статус связи
+ * @param {string} direction - Направление связи
+ * @returns {number} Приоритет связи
+ */
+const getRelationPriority = (status, direction) => {
+  switch (status) {
+    case 'blocked':
+      return direction === 'outgoing' ? 4 : 3;
+    case 'accepted':
+      return 2;
+    default:
+      return 1;
+  }
+};
 
 const friendService = {
   /**
@@ -183,7 +201,11 @@ const friendService = {
       const direction = rel.userId === currentUserId ? 'outgoing' : 'incoming';
 
       const existing = friendshipMap.get(otherId);
-      if (!existing || rel.status === 'accepted') {
+      if (
+        !existing ||
+        getRelationPriority(rel.status, direction) >
+          getRelationPriority(existing.status, existing.direction)
+      ) {
         friendshipMap.set(otherId, {
           status: rel.status,
           direction,
@@ -365,38 +387,47 @@ const friendService = {
    * @param {number} params.friendId - Идентификатор пользователя в заявке
    * @returns {Promise<Object>} { message, friendshipId }.
    */
+
   async blockUser({ currentUserId, friendId }) {
     if (currentUserId === friendId) {
       throw createError('Нельзя заблокировать себя', 400, 'SELF_BLOCK');
     }
 
-    const [friendship, created] = await Friend.findOrCreate({
-      where: {
-        [Op.or]: [
-          { userId: currentUserId, friendId },
-          { userId: currentUserId, friendId: friendId },
-        ],
-      },
-      defaults: {
-        userId: currentUserId,
-        friendId: friendId,
-        status: 'blocked',
-      },
-    });
-
-    if (!created) {
-      await friendship.update({
-        userId: currentUserId,
-        friendId: friendId,
-        status: 'blocked',
+    return sequelize.transaction(async (transaction) => {
+      const [friendship, created] = await Friend.findOrCreate({
+        where: {
+          userId: currentUserId,
+          friendId,
+        },
+        defaults: {
+          status: 'blocked',
+        },
+        transaction,
       });
-    }
 
-    return {
-      friendshipId: friendship.id,
-      friendshipStatus: 'blocked',
-      friendshipDirection: 'outgoing',
-    };
+      if (!created && friendship.status !== 'blocked') {
+        await friendship.update({ status: 'blocked' }, { transaction });
+      }
+
+      // Удаляет обратную дружбу или заявку, но сохраняет
+      // независимую блокировку другого пользователя.
+      await Friend.destroy({
+        where: {
+          userId: friendId,
+          friendId: currentUserId,
+          status: {
+            [Op.in]: ['pending', 'accepted'],
+          },
+        },
+        transaction,
+      });
+
+      return {
+        friendshipId: friendship.id,
+        friendshipStatus: 'blocked',
+        friendshipDirection: 'outgoing',
+      };
+    });
   },
 };
 

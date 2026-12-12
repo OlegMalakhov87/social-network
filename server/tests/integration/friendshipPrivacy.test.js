@@ -311,3 +311,105 @@ test('GET /friends/with-friendship-status показывает поля прив
     await destroyRecords([friendship, owner, friend]);
   }
 });
+
+test('Взаимные блокировки независимы', async () => {
+  let a;
+  let b;
+
+  try {
+    a = await createUser('block-a');
+    b = await createUser('block-b');
+
+    const tokenA = await signToken(a);
+    const tokenB = await signToken(b);
+
+    // Дружба первоначально записана в обратном направлении.
+    await Friend.create({
+      userId: b.id,
+      friendId: a.id,
+      status: 'accepted',
+    });
+
+    const block = async (token, friendId) => {
+      const response = await fetch(`${baseUrl}/api/friends/block`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ friendId }),
+      });
+
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+
+    // A блокирует B.
+    const resultA = await block(tokenA, b.id);
+
+    const blockA = await Friend.findOne({
+      where: { userId: a.id, friendId: b.id },
+    });
+
+    assert.equal(blockA.status, 'blocked');
+    assert.equal(resultA.friendshipId, blockA.id);
+
+    // Старая обратная дружба должна исчезнуть.
+    assert.equal(
+      await Friend.count({
+        where: { userId: b.id, friendId: a.id },
+      }),
+      0
+    );
+
+    // B независимо блокирует A.
+    const resultB = await block(tokenB, a.id);
+
+    const blockB = await Friend.findOne({
+      where: { userId: b.id, friendId: a.id },
+    });
+
+    assert.equal(blockB.status, 'blocked');
+    assert.equal(resultB.friendshipId, blockB.id);
+    assert.notEqual(blockA.id, blockB.id);
+
+    // Для B должна отображаться его собственная блокировка.
+    const listResponse = await fetch(
+      `${baseUrl}/api/friends/with-friendship-status?` +
+        `q=${encodeURIComponent(a.name)}&limit=100`,
+      {
+        headers: { Authorization: `Bearer ${tokenB}` },
+      }
+    );
+
+    assert.equal(listResponse.status, 200);
+
+    const list = await listResponse.json();
+    const displayedA = list.users.find((user) => user.id === a.id);
+
+    assert.ok(displayedA);
+    assert.equal(displayedA.friendshipStatus, 'blocked');
+    assert.equal(displayedA.friendshipDirection, 'outgoing');
+    assert.equal(displayedA.friendshipId, blockB.id);
+
+    // B снимает только собственную блокировку.
+    const unblockResponse = await fetch(
+      `${baseUrl}/api/friends/${blockB.id}/reject`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${tokenB}` },
+      }
+    );
+
+    assert.equal(unblockResponse.status, 200);
+
+    // Блокировка A остаётся действующей.
+    const remaining = await Friend.findByPk(blockA.id);
+
+    assert.ok(remaining);
+    assert.equal(remaining.status, 'blocked');
+    assert.equal(await Friend.findByPk(blockB.id), null);
+  } finally {
+    await destroyRecords([a, b]);
+  }
+});
