@@ -230,3 +230,98 @@ test('Приватный пост недоступен при pending и blocked
     await destroyRecords([relationship, post, reader, owner, reverseBlock]);
   }
 });
+
+test('Список постов учитывает дружбу и блокировки', async () => {
+  let owner;
+  let reader;
+  let publicPost;
+  let privatePost;
+  let friendship;
+  let reverseBlock;
+
+  try {
+    owner = await createUser('posts-owner');
+    reader = await createUser('posts-reader');
+
+    const token = await signToken(reader);
+
+    publicPost = await Post.create({
+      userId: owner.id,
+      type: 'text',
+      text: 'Публичный пост',
+      isPublic: true,
+    });
+
+    privatePost = await Post.create({
+      userId: owner.id,
+      type: 'text',
+      text: 'Приватный пост',
+      isPublic: false,
+    });
+
+    const getPosts = async () => {
+      const response = await fetch(
+        `${baseUrl}/api/posts/${owner.id}?page=1&limit=10`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      return {
+        status: response.status,
+        body: await response.json(),
+      };
+    };
+
+    // Посторонний видит только публичный пост.
+    let result = await getPosts();
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      result.body.posts.map((post) => post.id),
+      [publicPost.id]
+    );
+
+    friendship = await Friend.create({
+      userId: owner.id,
+      friendId: reader.id,
+      status: 'accepted',
+    });
+
+    // Друг видит обе публикации.
+    result = await getPosts();
+    assert.equal(result.status, 200);
+    assert.deepEqual(
+      new Set(result.body.posts.map((post) => post.id)),
+      new Set([publicPost.id, privatePost.id])
+    );
+
+    // Владелец блокирует читателя.
+    await friendship.update({ status: 'blocked' });
+
+    result = await getPosts();
+    assert.equal(result.status, 404);
+    assert.equal(result.body.code, 'USER_NOT_FOUND');
+
+    // Проверяется обратная блокировка при устаревшей записи accepted.
+    await friendship.update({ status: 'accepted' });
+
+    reverseBlock = await Friend.create({
+      userId: reader.id,
+      friendId: owner.id,
+      status: 'blocked',
+    });
+
+    result = await getPosts();
+    assert.equal(result.status, 404);
+    assert.equal(result.body.code, 'USER_NOT_FOUND');
+  } finally {
+    await destroyRecords([
+      reverseBlock,
+      friendship,
+      privatePost,
+      publicPost,
+      reader,
+      owner,
+    ]);
+  }
+});

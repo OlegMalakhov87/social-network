@@ -66,16 +66,27 @@ const postService = {
     let isFriend = false;
 
     if (!isOwner) {
-      const friendship = await Friend.findOne({
+      const relationships = await Friend.findAll({
         where: {
           [Op.or]: [
             { userId: currentUserId, friendId: targetUserId },
             { userId: targetUserId, friendId: currentUserId },
           ],
-          status: 'accepted',
         },
+        attributes: ['status'],
       });
-      isFriend = !!friendship;
+
+      const isBlocked = relationships.some(
+        (relation) => relation.status === 'blocked'
+      );
+
+      if (isBlocked) {
+        throw createError('Пользователь не найден', 404, 'USER_NOT_FOUND');
+      }
+
+      isFriend = relationships.some(
+        (relation) => relation.status === 'accepted'
+      );
     }
 
     const where = { userId: targetUserId };
