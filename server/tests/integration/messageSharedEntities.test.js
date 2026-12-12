@@ -15,6 +15,7 @@ const {
   Music,
 } = require('../../db/models');
 const messageService = require('../../src/services/messageService');
+const videoService = require('../../src/services/videoService');
 const {
   destroyByIds,
   destroyRecords,
@@ -1368,5 +1369,56 @@ test('Копия личного сообщения сохраняется пос
       () => destroyByIds(Message, forwardedId),
       () => destroyRecords([source, receiver, participant, author]),
     ]);
+  }
+});
+
+test('Блокировка запрещает доступ к публичному видео', async () => {
+  let owner;
+  let viewer;
+  let video;
+  let relationship;
+
+  try {
+    owner = await createUser('video-owner');
+    viewer = await createUser('blocked-viewer');
+
+    video = await Video.create({
+      uploadedBy: owner.id,
+      title: 'Публичное видео',
+      duration: 45,
+      size: 4096,
+      videoUrl: '/uploads/test-video.mp4',
+      previewUrl: '/uploads/test-preview.mp4',
+      thumbnailUrl: '/uploads/test-thumbnail.jpg',
+      category: 'general',
+      isPublic: true,
+    });
+
+    // До блокировки видео доступно.
+    const before = await videoService.getVideoById(video.id, viewer.id);
+
+    assert.equal(before.video.id, video.id);
+
+    relationship = await Friend.create({
+      userId: owner.id,
+      friendId: viewer.id,
+      status: 'blocked',
+    });
+
+    await assert.rejects(
+      () => videoService.getVideoById(video.id, viewer.id),
+      (error) => {
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.code, 'ENTITY_NOT_FOUND');
+        return true;
+      }
+    );
+
+    // Владелец по-прежнему может открыть своё видео.
+    const ownVideo = await videoService.getVideoById(video.id, owner.id);
+
+    assert.equal(ownVideo.video.id, video.id);
+  } finally {
+    await destroyRecords([relationship, video, viewer, owner]);
   }
 });
