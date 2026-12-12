@@ -413,3 +413,59 @@ test('Взаимные блокировки независимы', async () => {
     await destroyRecords([a, b]);
   }
 });
+
+test('Блокировка запрещает просмотр публичного профиля', async () => {
+  let a;
+  let b;
+
+  try {
+    a = await createUser('profile-a');
+    b = await createUser('profile-b');
+
+    const tokenA = await signToken(a);
+    const tokenB = await signToken(b);
+
+    const getStatus = async (token, userId) => {
+      const response = await fetch(
+        `${baseUrl}/api/profile/${userId}/with-friendship-status`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      return response.status;
+    };
+
+    // Без блокировок публичные профили доступны.
+    assert.equal(await getStatus(tokenA, b.id), 200);
+
+    const blockA = await Friend.create({
+      userId: a.id,
+      friendId: b.id,
+      status: 'blocked',
+    });
+
+    assert.equal(await getStatus(tokenA, b.id), 404);
+    assert.equal(await getStatus(tokenB, a.id), 404);
+
+    const blockB = await Friend.create({
+      userId: b.id,
+      friendId: a.id,
+      status: 'blocked',
+    });
+
+    // A снял блокировку, но блокировка B осталась.
+    await blockA.destroy();
+
+    assert.equal(await getStatus(tokenA, b.id), 404);
+    assert.equal(await getStatus(tokenB, a.id), 404);
+
+    // Обе блокировки сняты.
+    await blockB.destroy();
+
+    assert.equal(await getStatus(tokenA, b.id), 200);
+    assert.equal(await getStatus(tokenB, a.id), 200);
+  } finally {
+    await destroyRecords([a, b]);
+  }
+});

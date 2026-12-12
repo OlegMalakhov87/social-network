@@ -36,17 +36,28 @@ const userService = {
 
     const isOwner = currentUserId === targetUserId;
 
-    let friendship = null;
-    if (!isOwner) {
-      friendship = await Friend.findOne({
-        where: {
-          [Op.or]: [
-            { userId: currentUserId, friendId: targetUserId },
-            { userId: targetUserId, friendId: currentUserId },
-          ],
-        },
-      });
+    const relationships = isOwner
+      ? []
+      : await Friend.findAll({
+          where: {
+            [Op.or]: [
+              { userId: currentUserId, friendId: targetUserId },
+              { userId: targetUserId, friendId: currentUserId },
+            ],
+          },
+          attributes: ['id', 'userId', 'status'],
+        });
+
+    // Блокировка любого направления запрещает просмотр профиля.
+    if (relationships.some((relation) => relation.status === 'blocked')) {
+      throw createError('Пользователь не найден', 404, 'USER_NOT_FOUND');
     }
+
+    // При противоречивых старых данных accepted важнее pending.
+    const friendship =
+      relationships.find((relation) => relation.status === 'accepted') ??
+      relationships[0] ??
+      null;
 
     const isFriend = friendship?.status === 'accepted';
 
