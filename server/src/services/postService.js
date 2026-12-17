@@ -1,13 +1,6 @@
 const { Op } = require('sequelize');
 
-const {
-  sequelize,
-  Post,
-  User,
-  Friend,
-  Like,
-  Comment,
-} = require('../../db/models');
+const { sequelize, Post, User, Friend } = require('../../db/models');
 const temporaryMediaService = require('./temporaryMediaService');
 const { createError } = require('../utils/createError');
 const { pickMediaFields } = require('../utils/pickMediaFields');

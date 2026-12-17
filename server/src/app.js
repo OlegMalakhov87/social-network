@@ -18,7 +18,13 @@ const newsRoutes = require('./routes/newsRoutes');
 const likeRoutes = require('./routes/likeRoutes');
 const commentRoutes = require('./routes/commentRoutes');
 const widgetRoutes = require('./routes/widgetRoutes');
-const errorMiddleware = require('./middleware/error/errorMiddleware');
+const {
+  mediaSessionMiddleware,
+} = require('./middleware/auth/mediaSessionMiddleware');
+const {
+  mediaAccessMiddleware,
+} = require('./middleware/auth/mediaAccessMiddleware');
+const { errorMiddleware } = require('./middleware/error/errorMiddleware');
 
 const app = express();
 
@@ -60,10 +66,21 @@ if (process.env.NODE_ENV === 'production') {
 // Статические файлы
 app.use(
   '/uploads',
+  (req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    next();
+  },
+  mediaSessionMiddleware,
+  mediaAccessMiddleware,
   express.static(MEDIA_ROOT, {
-    maxAge: '1d',
-    etag: true,
-    lastModified: true,
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
+    index: false,
+    redirect: false,
+    dotfiles: 'ignore',
+    fallthrough: false,
+    acceptRanges: true,
   })
 );
 

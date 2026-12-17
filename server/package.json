@@ -6,6 +6,7 @@
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "test": "NODE_ENV=test node --test --test-concurrency=1",
+    "test:coverage": "NODE_ENV=test node --test --test-concurrency=1 --experimental-test-coverage",
     "test:watch": "NODE_ENV=test node --test --watch",
     "test:db": "NODE_ENV=test yarn sequelize db:drop && NODE_ENV=test yarn sequelize db:create && NODE_ENV=test yarn sequelize db:migrate",
     "dev:db": "NODE_ENV=development yarn sequelize db:drop && NODE_ENV=development yarn sequelize db:create && NODE_ENV=development yarn sequelize db:migrate && NODE_ENV=development yarn sequelize db:seed:all ",

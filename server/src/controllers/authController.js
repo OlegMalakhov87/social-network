@@ -1,6 +1,10 @@
 const { authService } = require('../services/authService');
 const { REFRESH_COOKIE_NAME } = require('../../config/authConfig');
 const { setRefreshCookie, clearRefreshCookie } = require('../utils/authCookie');
+const {
+  setMediaSessionCookie,
+  clearMediaSessionCookie,
+} = require('../utils/mediaSessionCookie');
 
 const authController = {
   /**
@@ -41,6 +45,8 @@ const authController = {
 
       setRefreshCookie(res, refreshToken, remainingMs);
 
+      setMediaSessionCookie(res, token, remainingMs);
+
       res.status(201).json({ user, token });
     } catch (error) {
       next(error);
@@ -67,6 +73,8 @@ const authController = {
       );
 
       setRefreshCookie(res, refreshToken, remainingMs);
+
+      setMediaSessionCookie(res, token, remainingMs);
 
       res.json({ user, token });
     } catch (error) {
@@ -96,10 +104,13 @@ const authController = {
 
       setRefreshCookie(res, refreshToken, remainingMs);
 
+      setMediaSessionCookie(res, token, remainingMs);
+
       res.json({ token });
     } catch (error) {
       if (error.statusCode === 401) {
         clearRefreshCookie(res);
+        clearMediaSessionCookie(res);
       }
 
       next(error);
@@ -141,6 +152,8 @@ const authController = {
       }
 
       clearRefreshCookie(res);
+
+      clearMediaSessionCookie(res);
 
       return res.json({
         message: 'Выход выполнен успешно',
