@@ -9,6 +9,10 @@ const {
 const messageController = require('../controllers/messageController');
 const { validateIdParam } = require('../middleware/validation/paramValidation');
 const { authMiddleware } = require('../middleware/auth/authMiddleware');
+const {
+  messageSenderLimiter,
+  messagePairLimiter,
+} = require('../middleware/validation/messageRateLimit');
 
 const messageRoutes = Router();
 
@@ -36,6 +40,8 @@ messageRoutes.post(
   '/send',
   validateCreateMessage,
   authMiddleware,
+  messageSenderLimiter,
+  messagePairLimiter,
   messageController.sendMessage
 );
 

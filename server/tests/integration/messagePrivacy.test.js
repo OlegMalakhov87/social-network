@@ -8,7 +8,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 const { sequelize, User, Message, Friend } = require('../../db/models');
-const { destroyRecords } = require('../../tests/helpers/cleanup');
+const { destroyRecords, runCleanup } = require('../../tests/helpers/cleanup');
 
 if (
   process.env.NODE_ENV !== 'test' ||
@@ -309,3 +309,246 @@ for (const [roleLabel, blocker] of blockCases) {
     }
   });
 }
+
+test('POST /messages/send ограничивает частоту отправки одной паре', async () => {
+  let sender;
+  let receiver;
+  let otherReceiver;
+  let otherSender;
+
+  try {
+    sender = await createUser('limit-sender');
+    receiver = await createUser('limit-receiver');
+    otherReceiver = await createUser('limit-other-receiver');
+    otherSender = await createUser('limit-other-sender');
+
+    const senderToken = await signToken(sender);
+    const otherSenderToken = await signToken(otherSender);
+
+    /**
+     * Отправляет сообщение через HTTP API.
+     *
+     * @param {string} token - Маркер доступа
+     * @param {number} receiverId - Идентификатор получателя
+     * @returns {Promise<Response>} HTTP-ответ
+     */
+    const send = (token, receiverId) =>
+      fetch(`${baseUrl}/api/messages/send`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          receiverId,
+          content: 'Тестовое сообщение',
+        }),
+      });
+
+    // Первые 20 сообщений одному получателю разрешены.
+    for (let i = 0; i < 20; i++) {
+      const response = await send(senderToken, receiver.id);
+
+      assert.equal(response.status, 201);
+      await response.json();
+    }
+
+    // Следующая попытка превышает лимит пары.
+    const rejectedResponse = await send(senderToken, receiver.id);
+
+    assert.equal(rejectedResponse.status, 429);
+
+    const rejectedBody = await rejectedResponse.json();
+
+    assert.equal(rejectedBody.code, 'RATE_LIMIT_EXCEEDED');
+    assert.ok(rejectedResponse.headers.get('retry-after'));
+
+    // Отклонённая попытка не создаёт сообщение.
+    const count = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(count, 20);
+
+    // Тот же отправитель может написать другому получателю.
+    const otherReceiverResponse = await send(senderToken, otherReceiver.id);
+
+    assert.equal(otherReceiverResponse.status, 201);
+    await otherReceiverResponse.json();
+
+    // Другой отправитель может написать первому получателю.
+    const otherSenderResponse = await send(otherSenderToken, receiver.id);
+
+    assert.equal(otherSenderResponse.status, 201);
+    await otherSenderResponse.json();
+  } finally {
+    await runCleanup([
+      async () => {
+        const senderIds = [sender?.id, otherSender?.id].filter(Boolean);
+
+        if (senderIds.length > 0) {
+          await Message.destroy({
+            where: { senderId: senderIds },
+          });
+        }
+      },
+      () => destroyRecords([sender, receiver, otherReceiver, otherSender]),
+    ]);
+  }
+});
+
+test('POST /messages/send ограничивает общее число сообщений отправителя', async () => {
+  let sender;
+  const receivers = [];
+
+  try {
+    sender = await createUser('global-limit-sender');
+
+    for (let i = 0; i < 4; i++) {
+      receivers.push(await createUser(`global-limit-receiver-${i}`));
+    }
+
+    const token = await signToken(sender);
+
+    const send = (receiverId) =>
+      fetch(`${baseUrl}/api/messages/send`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          receiverId,
+          content: 'Тестовое сообщение',
+        }),
+      });
+
+    // Распределяет 60 сообщений между тремя получателями.
+    for (const receiver of receivers.slice(0, 3)) {
+      for (let i = 0; i < 20; i++) {
+        const response = await send(receiver.id);
+
+        assert.equal(response.status, 201);
+        await response.arrayBuffer();
+      }
+    }
+
+    // Четвёртый получатель ещё не достиг лимита пары,
+    // поэтому отказ должен исходить от общего ограничителя.
+    const rejectedResponse = await send(receivers[3].id);
+
+    assert.equal(rejectedResponse.status, 429);
+
+    const body = await rejectedResponse.json();
+
+    assert.equal(body.code, 'RATE_LIMIT_EXCEEDED');
+
+    // Проверяет, что отклонённое сообщение не сохранено.
+    const count = await Message.count({
+      where: { senderId: sender.id },
+    });
+
+    assert.equal(count, 60);
+
+    const fourthReceiverCount = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receivers[3].id,
+      },
+    });
+
+    assert.equal(fourthReceiverCount, 0);
+  } finally {
+    await runCleanup([
+      async () => {
+        if (sender) {
+          await Message.destroy({
+            where: { senderId: sender.id },
+          });
+        }
+      },
+      () => destroyRecords([sender, ...receivers]),
+    ]);
+  }
+});
+
+test('POST /messages/send отклоняет отправку при сбое Redis', async (t) => {
+  let sender;
+  let receiver;
+
+  try {
+    sender = await createUser('redis-error-sender');
+    receiver = await createUser('redis-error-receiver');
+
+    const token = await signToken(sender);
+
+    const send = () =>
+      fetch(`${baseUrl}/api/messages/send`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          receiverId: receiver.id,
+          content: 'Тестовое сообщение',
+        }),
+      });
+
+    // Имитирует ошибку выполнения команды Redis.
+    const mockedCall = t.mock.method(redis, 'call', async () => {
+      throw new Error('Тестовый сбой Redis');
+    });
+
+    const rejectedResponse = await send();
+
+    assert.equal(rejectedResponse.status, 500);
+
+    const rejectedBody = await rejectedResponse.json();
+
+    assert.equal(rejectedBody.code, 'INTERNAL_ERROR');
+    assert.ok(mockedCall.mock.calls.length > 0);
+
+    // Проверяет, что сообщение не сохранено в PostgreSQL.
+    const rejectedCount = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(rejectedCount, 0);
+
+    // Восстанавливает настоящий метод Redis.
+    mockedCall.mock.restore();
+
+    // Проверяет, что отправка снова работает после восстановления Redis.
+    const recoveredResponse = await send();
+
+    assert.equal(recoveredResponse.status, 201);
+    await recoveredResponse.arrayBuffer();
+
+    const recoveredCount = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+      },
+    });
+
+    assert.equal(recoveredCount, 1);
+  } finally {
+    await runCleanup([
+      async () => {
+        if (sender) {
+          await Message.destroy({
+            where: { senderId: sender.id },
+          });
+        }
+      },
+      () => destroyRecords([sender, receiver]),
+    ]);
+  }
+});
