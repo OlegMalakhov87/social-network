@@ -54,6 +54,12 @@ const createDialog = (userId, messageId, content) => ({
   },
 });
 
+/**
+ * Рендерит компонент с использованием useDialogs.
+ *
+ * @param {Object[]} items - Массив тестовых диалогов
+ * @returns {Object} Результат рендера
+ */
 const renderUseDialogs = (items = []) => {
   useInfiniteScroll.mockReturnValue({
     items,
@@ -221,6 +227,8 @@ describe('useDialogs', () => {
     const result = updateItems(dialogs);
 
     expect(result[0].lastMessage.content).toBe('Обновлённый текст');
+    expect(result[0].lastMessage).not.toHaveProperty('isEdited');
+    expect(result[0].lastMessage).not.toHaveProperty('updatedAt');
 
     // Другой диалог не изменяется.
     expect(result[1]).toBe(dialogs[1]);

@@ -109,23 +109,26 @@ export function useDialogs({ searchQuery = '' }) {
     if (!currentUserId) return;
 
     return subscribeMessageUpdated((message) => {
-      setDialogsItems((prev) =>
-        prev.map((dialog) => {
-          if (dialog.lastMessage?.id !== message.id) {
-            return dialog;
-          }
+      setDialogsItems((prev) => {
+        const dialogIndex = prev.findIndex(
+          (dialog) => dialog.lastMessage?.id === message.id
+        );
 
-          return {
-            ...dialog,
-            lastMessage: {
-              ...dialog.lastMessage,
-              content: message.content,
-              isEdited: message.isEdited,
-              updatedAt: message.updatedAt,
-            },
-          };
-        })
-      );
+        if (dialogIndex === -1) return prev;
+
+        const next = [...prev];
+        const dialog = prev[dialogIndex];
+
+        next[dialogIndex] = {
+          ...dialog,
+          lastMessage: {
+            ...dialog.lastMessage,
+            content: message.content,
+          },
+        };
+
+        return next;
+      });
     });
   }, [currentUserId, setDialogsItems]);
 
