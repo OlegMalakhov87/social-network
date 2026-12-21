@@ -13,17 +13,26 @@ const {
   messageSenderLimiter,
   messagePairLimiter,
 } = require('../middleware/validation/messageRateLimit');
+const {
+  validatePagination,
+} = require('../middleware/validation/paginationValidation');
 
 const messageRoutes = Router();
 
 // Возвращает список диалогов.
-messageRoutes.get('/dialogs', authMiddleware, messageController.getDialogs);
+messageRoutes.get(
+  '/dialogs',
+  authMiddleware,
+  validatePagination,
+  messageController.getDialogs
+);
 
 // Возвращает переписку с выбранным собеседником.
 messageRoutes.get(
   '/conversation/:partnerId',
   validateIdParam('partnerId'),
   authMiddleware,
+  validatePagination,
   messageController.getConversation
 );
 

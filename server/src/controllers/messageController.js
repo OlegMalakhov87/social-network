@@ -16,8 +16,8 @@ const messageController = {
       const { page, limit, q } = req.query;
       const result = await messageService.getDialogs({
         currentUserId,
-        page: Number(page),
-        limit: Number(limit),
+        page,
+        limit,
         q: q || '',
       });
       res.status(200).json(result);
@@ -42,8 +42,8 @@ const messageController = {
       const result = await messageService.getConversation({
         currentUserId,
         partnerId: Number(partnerId),
-        page: Number(page),
-        limit: Number(limit),
+        page,
+        limit,
       });
       res.status(200).json(result);
     } catch (error) {

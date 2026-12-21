@@ -1,4 +1,4 @@
-const { query } = require('express-validator');
+const { query, matchedData } = require('express-validator');
 
 const { validateErrors } = require('../../utils/validateErrors');
 
@@ -32,10 +32,13 @@ const validatePagination = [
 
   validateErrors('Ошибка параметров пагинации'),
 
-  // Явно проставляем дефолты числами — не полагаемся на Number() в контроллерах.
+  // Устанавливает нормализованные значения пагинации.
   (req, _res, next) => {
-    const page = req.query.page ?? DEFAULT_PAGE;
-    const limit = req.query.limit ?? DEFAULT_LIMIT;
+    const validatedQuery = matchedData(req, {
+      locations: ['query'],
+    });
+    const page = validatedQuery.page ?? DEFAULT_PAGE;
+    const limit = validatedQuery.limit ?? DEFAULT_LIMIT;
 
     Object.defineProperty(req, 'query', {
       value: { ...req.query, page, limit },
