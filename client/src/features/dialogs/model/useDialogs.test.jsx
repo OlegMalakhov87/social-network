@@ -12,8 +12,8 @@ import {
 import { useInfiniteScroll } from '../../../shared/hooks';
 import { publishRealtimeReady } from '../../../shared/lib';
 
-import { useDialogs } from './useDialogs';
 import { useOnline } from '../../../features/users';
+import { useDialogs } from './useDialogs';
 
 jest.mock('../../../features/users', () => ({
   useOnline: jest.fn(() => new Map()),

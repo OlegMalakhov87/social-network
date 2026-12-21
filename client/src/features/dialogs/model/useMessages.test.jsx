@@ -142,6 +142,29 @@ test('не меняет состояние при message_updated из друг�
   expect(setItems).not.toHaveBeenCalled();
 });
 
+test('не добавляет отсутствующее сообщение при message_updated', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishMessageUpdated({
+      id: 999,
+      senderId: 7,
+      receiverId: 42,
+      content: 'Сообщение из незагруженной страницы',
+      isEdited: true,
+      createdAt: '2026-12-21T10:00:00.000Z',
+      updatedAt: '2026-12-21T11:00:00.000Z',
+    });
+  });
+
+  expect(setItems).toHaveBeenCalledTimes(1);
+
+  const updateItems = setItems.mock.calls[0][0];
+
+  // Проверяет, что исходный массив возвращается без изменений.
+  expect(updateItems(messages)).toBe(messages);
+});
+
 test('удаляет сообщение из списка при message_hidden', () => {
   renderUseMessages();
 

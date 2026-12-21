@@ -4,7 +4,10 @@ import {
   handleWebSocketSessionRevoked,
   refreshWebSocketAccess,
 } from '../../entities/auth';
-import { publishNewMessage } from '../../entities/dialog';
+import {
+  publishMessageUpdated,
+  publishNewMessage,
+} from '../../entities/dialog';
 import { publishRealtimeReady } from '../../shared/lib';
 import { AppWebSocket } from './AppWebSocket';
 
@@ -25,6 +28,9 @@ jest.mock('../../entities/auth', () => ({
 jest.mock('../../entities/dialog', () => ({
   publishMessagesRead: jest.fn(),
   publishNewMessage: jest.fn(),
+  publishMessageUpdated: jest.fn(),
+  publishMessageHidden: jest.fn(),
+  publishChatCleared: jest.fn(),
 }));
 
 jest.mock('../../shared/config', () => ({
@@ -129,6 +135,56 @@ describe('AppWebSocket', () => {
 
     expect(publishNewMessage).toHaveBeenCalledTimes(1);
     expect(publishNewMessage).toHaveBeenCalledWith(message);
+  });
+
+  test('публикует message_updated с корректными данными', () => {
+    render(<AppWebSocket />);
+
+    const ws = MockWebSocket.instances[0];
+
+    const message = {
+      id: 15,
+      senderId: 1,
+      receiverId: 2,
+      content: 'Обновлённый текст',
+      isEdited: true,
+      createdAt: '2026-12-21T10:00:00.000Z',
+      updatedAt: '2026-12-21T11:00:00.000Z',
+    };
+
+    act(() => {
+      ws.emitMessage({
+        type: 'message_updated',
+        data: message,
+      });
+    });
+
+    expect(publishMessageUpdated).toHaveBeenCalledTimes(1);
+    expect(publishMessageUpdated).toHaveBeenCalledWith(message);
+  });
+
+  test('игнорирует message_updated без updatedAt', () => {
+    render(<AppWebSocket />);
+
+    const ws = MockWebSocket.instances[0];
+
+    const message = {
+      id: 15,
+      senderId: 1,
+      receiverId: 2,
+      content: 'Обновлённый текст',
+      isEdited: true,
+      createdAt: '2026-12-21T10:00:00.000Z',
+    };
+
+    act(() => {
+      ws.emitMessage({
+        type: 'message_updated',
+        data: message,
+      });
+    });
+
+    expect(publishMessageUpdated).not.toHaveBeenCalled();
   });
 
   test('при смене JWT закрывает старое соединение и создаёт новое', () => {

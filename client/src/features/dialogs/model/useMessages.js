@@ -162,9 +162,11 @@ export function useMessages({ partnerId = null }) {
       if (!belongsToCurrentDialog) return;
 
       setMessagesItems((prev) => {
-        if (!prev.some((message) => message.id === updatedMessage.id)) {
-          return [...prev, updatedMessage];
-        }
+        const messageExists = prev.some(
+          (message) => message.id === updatedMessage.id
+        );
+
+        if (!messageExists) return prev;
 
         return prev.map((message) =>
           message.id === updatedMessage.id

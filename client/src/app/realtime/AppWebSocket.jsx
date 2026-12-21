@@ -98,7 +98,9 @@ export function AppWebSocket() {
                 Number.isSafeInteger(message.data.receiverId) &&
                 message.data.receiverId > 0 &&
                 typeof message.data.content === 'string' &&
-                typeof message.data.isEdited === 'boolean'
+                typeof message.data.isEdited === 'boolean' &&
+                typeof message.data.createdAt === 'string' &&
+                typeof message.data.updatedAt === 'string'
               ) {
                 publishMessageUpdated(message.data);
               }
