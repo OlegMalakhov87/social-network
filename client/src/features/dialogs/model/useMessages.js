@@ -6,6 +6,9 @@ import {
   fetchMessagesApi,
   markMessagesAsRead,
   normalizeMessages,
+  subscribeChatCleared,
+  subscribeMessageHidden,
+  subscribeMessageUpdated,
   subscribeMessagesRead,
   subscribeNewMessage,
 } from '../../../entities/dialog';
@@ -144,6 +147,67 @@ export function useMessages({ partnerId = null }) {
       );
     });
   }, [currentUserId, partnerId, setMessagesItems]);
+
+  // Обновляет сообщение после изменения в другой вкладке.
+  useEffect(() => {
+    if (!currentUserId || !partnerId) return;
+
+    return subscribeMessageUpdated((updatedMessage) => {
+      const belongsToCurrentDialog =
+        (updatedMessage.senderId === partnerId &&
+          updatedMessage.receiverId === currentUserId) ||
+        (updatedMessage.receiverId === partnerId &&
+          updatedMessage.senderId === currentUserId);
+
+      if (!belongsToCurrentDialog) return;
+
+      setMessagesItems((prev) => {
+        if (!prev.some((message) => message.id === updatedMessage.id)) {
+          return [...prev, updatedMessage];
+        }
+
+        return prev.map((message) =>
+          message.id === updatedMessage.id
+            ? { ...message, ...updatedMessage }
+            : message
+        );
+      });
+    });
+  }, [currentUserId, partnerId, setMessagesItems]);
+
+  // Удаляет скрытое сообщение из локального списка текущего пользователя.
+  useEffect(() => {
+    if (!currentUserId || !partnerId) return;
+
+    return subscribeMessageHidden(({ messageId }) => {
+      if (!Number.isSafeInteger(messageId)) return;
+
+      setMessagesItems((prev) => {
+        if (!prev.some((message) => message.id === messageId)) {
+          return prev;
+        }
+
+        return prev.filter((message) => message.id !== messageId);
+      });
+
+      readIdsRef.current.delete(messageId);
+    });
+  }, [currentUserId, partnerId, setMessagesItems]);
+
+  // Очищает открытую переписку после очистки в другой вкладке.
+  useEffect(() => {
+    if (!currentUserId || !partnerId) return;
+
+    return subscribeChatCleared(({ partnerId: clearedPartnerId }) => {
+      if (clearedPartnerId !== partnerId) return;
+
+      readIdsRef.current.clear();
+      setMessagesItems([]);
+
+      // Перезагружает первую страницу и сбрасывает пагинацию.
+      void refetch();
+    });
+  }, [currentUserId, partnerId, refetch, setMessagesItems]);
 
   // Восстанавливает сообщения, пропущенные во время разрыва соединения.
   useEffect(() => {

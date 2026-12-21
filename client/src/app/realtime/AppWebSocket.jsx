@@ -6,7 +6,13 @@ import {
   refreshWebSocketAccess,
   selectToken,
 } from '../../entities/auth';
-import { publishMessagesRead, publishNewMessage } from '../../entities/dialog';
+import {
+  publishChatCleared,
+  publishMessageHidden,
+  publishMessagesRead,
+  publishMessageUpdated,
+  publishNewMessage,
+} from '../../entities/dialog';
 import { WS_URL } from '../../shared/config';
 import { publishRealtimeReady } from '../../shared/lib';
 
@@ -80,6 +86,39 @@ export function AppWebSocket() {
             case 'messages_read':
               if (message.data) {
                 publishMessagesRead(message.data);
+              }
+              break;
+
+            case 'message_updated':
+              if (
+                Number.isSafeInteger(message.data?.id) &&
+                message.data.id > 0 &&
+                Number.isSafeInteger(message.data.senderId) &&
+                message.data.senderId > 0 &&
+                Number.isSafeInteger(message.data.receiverId) &&
+                message.data.receiverId > 0 &&
+                typeof message.data.content === 'string' &&
+                typeof message.data.isEdited === 'boolean'
+              ) {
+                publishMessageUpdated(message.data);
+              }
+              break;
+
+            case 'message_hidden':
+              if (
+                Number.isSafeInteger(message.data?.messageId) &&
+                message.data.messageId > 0
+              ) {
+                publishMessageHidden(message.data);
+              }
+              break;
+
+            case 'chat_cleared':
+              if (
+                Number.isSafeInteger(message.data?.partnerId) &&
+                message.data.partnerId > 0
+              ) {
+                publishChatCleared(message.data);
               }
               break;
 

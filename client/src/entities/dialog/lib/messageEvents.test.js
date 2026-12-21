@@ -1,8 +1,14 @@
 import {
-  publishNewMessage,
+  publishChatCleared,
+  publishMessageHidden,
   publishMessagesRead,
-  subscribeNewMessage,
+  publishMessageUpdated,
+  publishNewMessage,
+  subscribeChatCleared,
+  subscribeMessageHidden,
   subscribeMessagesRead,
+  subscribeMessageUpdated,
+  subscribeNewMessage,
 } from './messageEvents';
 
 describe('messageEvents', () => {
@@ -63,14 +69,113 @@ describe('messageEvents', () => {
       readerId: 7,
       messageIds: [10, 11],
     };
-  
+
     publishMessagesRead(receipt);
-  
+
     expect(listener).toHaveBeenCalledWith(receipt);
-  
+
     unsubscribe();
     publishMessagesRead(receipt);
-  
+
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  test('передаёт изменение сообщения подписчикам', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeMessageUpdated(listener);
+
+    const message = {
+      id: 10,
+      content: 'Обновлённый текст',
+      isEdited: true,
+    };
+
+    try {
+      publishMessageUpdated(message);
+
+      unsubscribe();
+
+      publishMessageUpdated(message);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('передаёт скрытие сообщения подписчикам', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeMessageHidden(listener);
+
+    const data = { messageId: 15 };
+
+    try {
+      publishMessageHidden(data);
+
+      unsubscribe();
+
+      publishMessageHidden(data);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('передаёт очистку переписки подписчикам', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeChatCleared(listener);
+
+    const data = { partnerId: 42 };
+
+    try {
+      publishChatCleared(data);
+
+      unsubscribe();
+
+      publishChatCleared(data);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test.each([
+    [
+      'message_updated',
+      subscribeMessageUpdated,
+      publishMessageUpdated,
+      { id: 10, content: 'Обновлённое сообщение' },
+    ],
+    [
+      'message_hidden',
+      subscribeMessageHidden,
+      publishMessageHidden,
+      { messageId: 15 },
+    ],
+    [
+      'chat_cleared',
+      subscribeChatCleared,
+      publishChatCleared,
+      { partnerId: 42 },
+    ],
+  ])('поддерживает отписку от события %s', (_, subscribe, publish, payload) => {
+    const listener = jest.fn();
+    const unsubscribe = subscribe(listener);
+
+    try {
+      publish(payload);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+
+      publish(payload);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      unsubscribe();
+    }
   });
 });

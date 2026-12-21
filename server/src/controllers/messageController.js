@@ -121,12 +121,29 @@ const messageController = {
     try {
       const { messageId } = req.params;
       const currentUserId = Number(req.user?.id);
+
       const result = await messageService.updateMessage(
         currentUserId,
         Number(messageId),
         req.body
       );
+
       res.status(200).json(result);
+
+      // Синхронизирует изменение сообщения во всех вкладках участников.
+      const payload = {
+        type: 'message_updated',
+        data: result.message,
+      };
+
+      for (const userId of new Set([
+        result.message.senderId,
+        result.message.receiverId,
+      ])) {
+        void notifyUser(userId, payload).catch((error) => {
+          console.error('Ошибка уведомления об изменении сообщения:', error);
+        });
+      }
     } catch (error) {
       next(error);
     }
@@ -193,15 +210,28 @@ const messageController = {
    * @param {import('express').NextFunction} next - Следующий промежуточный обработчик
    * @returns {Promise<void>} Завершает ответ или передает ошибку дальше.
    */
+
   hideMessage: async (req, res, next) => {
     try {
       const { messageId } = req.params;
       const currentUserId = Number(req.user?.id);
+
       const result = await messageService.hideMessage(
         currentUserId,
         Number(messageId)
       );
+
       res.status(200).json(result);
+
+      // Синхронизирует скрытие сообщения во всех вкладках пользователя.
+      void notifyUser(currentUserId, {
+        type: 'message_hidden',
+        data: {
+          messageId: Number(messageId),
+        },
+      }).catch((error) => {
+        console.error('Ошибка уведомления о скрытии сообщения:', error);
+      });
     } catch (error) {
       next(error);
     }
@@ -215,15 +245,26 @@ const messageController = {
    * @param {import('express').NextFunction} next - Следующий промежуточный обработчик
    * @returns {Promise<void>} Завершает ответ или передает ошибку дальше.
    */
+
   clearChat: async (req, res, next) => {
     try {
       const { receiverId } = req.params;
       const currentUserId = Number(req.user?.id);
-      const result = await messageService.clearChat(
-        currentUserId,
-        Number(receiverId)
-      );
+      const partnerId = Number(receiverId);
+
+      const result = await messageService.clearChat(currentUserId, partnerId);
+
       res.status(200).json(result);
+
+      // Синхронизирует очистку переписки во всех вкладках пользователя.
+      void notifyUser(currentUserId, {
+        type: 'chat_cleared',
+        data: {
+          partnerId,
+        },
+      }).catch((error) => {
+        console.error('Ошибка уведомления об очистке переписки:', error);
+      });
     } catch (error) {
       next(error);
     }

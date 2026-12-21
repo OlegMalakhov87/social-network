@@ -2,7 +2,12 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, render, renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
-import { publishMessagesRead } from '../../../entities/dialog';
+import {
+  publishChatCleared,
+  publishMessageHidden,
+  publishMessagesRead,
+  publishMessageUpdated,
+} from '../../../entities/dialog';
 import { useInfiniteScroll } from '../../../shared/hooks';
 import { publishRealtimeReady } from '../../../shared/lib';
 
@@ -90,6 +95,88 @@ test('обновляет исходящее сообщение после про
   const result = updateItems(messages);
 
   expect(result.map((message) => message.isRead)).toEqual([false, true, false]);
+});
+
+test('обновляет нужное сообщение при message_updated', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishMessageUpdated({
+      id: 1,
+      senderId: 7,
+      receiverId: 42,
+      content: 'Изменённый текст',
+      isEdited: true,
+    });
+  });
+
+  expect(setItems).toHaveBeenCalledTimes(1);
+
+  const updateItems = setItems.mock.calls[0][0];
+  const result = updateItems(messages);
+
+  expect(result).toEqual([
+    {
+      ...messages[0],
+      content: 'Изменённый текст',
+      isEdited: true,
+    },
+    messages[1],
+    messages[2],
+  ]);
+});
+
+test('не меняет состояние при message_updated из другого диалога', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishMessageUpdated({
+      id: 3,
+      senderId: 9,
+      receiverId: 42,
+      content: 'Чужой диалог',
+      isEdited: true,
+    });
+  });
+
+  expect(setItems).not.toHaveBeenCalled();
+});
+
+test('удаляет сообщение из списка при message_hidden', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishMessageHidden({ messageId: 2 });
+  });
+
+  expect(setItems).toHaveBeenCalledTimes(1);
+
+  const updateItems = setItems.mock.calls[0][0];
+  const result = updateItems(messages);
+
+  expect(result).toEqual([messages[0], messages[2]]);
+});
+
+test('очищает список и вызывает refetch при chat_cleared для открытого диалога', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishChatCleared({ partnerId: 7 });
+  });
+
+  expect(setItems).toHaveBeenCalledWith([]);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+test('не меняет состояние при chat_cleared для другого диалога', () => {
+  renderUseMessages();
+
+  act(() => {
+    publishChatCleared({ partnerId: 99 });
+  });
+
+  expect(setItems).not.toHaveBeenCalled();
+  expect(refetch).not.toHaveBeenCalled();
 });
 
 test('сверяет сообщения после авторизации WebSocket', () => {

@@ -5,7 +5,10 @@ import { selectUser } from '../../../entities/auth';
 import {
   fetchDialogsApi,
   normalizeDialogs,
+  subscribeChatCleared,
+  subscribeMessageHidden,
   subscribeMessagesRead,
+  subscribeMessageUpdated,
   subscribeNewMessage,
 } from '../../../entities/dialog';
 import { useOnline } from '../../../features/users';
@@ -40,6 +43,7 @@ export function useDialogs({ searchQuery = '' }) {
 
   const {
     items: dialogsItems,
+    setItems: setDialogsItems,
     isLoading,
     isLoadingMore,
     hasMore,
@@ -96,6 +100,49 @@ export function useDialogs({ searchQuery = '' }) {
         return;
       }
 
+      void refetch();
+    });
+  }, [currentUserId, refetch]);
+
+  // Обновляет превью последнего сообщения после его изменения.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeMessageUpdated((message) => {
+      setDialogsItems((prev) =>
+        prev.map((dialog) => {
+          if (dialog.lastMessage?.id !== message.id) {
+            return dialog;
+          }
+
+          return {
+            ...dialog,
+            lastMessage: {
+              ...dialog.lastMessage,
+              content: message.content,
+              isEdited: message.isEdited,
+              updatedAt: message.updatedAt,
+            },
+          };
+        })
+      );
+    });
+  }, [currentUserId, setDialogsItems]);
+
+  // Обновляет список диалогов после скрытия сообщения.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeMessageHidden(() => {
+      void refetch();
+    });
+  }, [currentUserId, refetch]);
+
+  // Обновляет список диалогов после очистки переписки.
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    return subscribeChatCleared(() => {
       void refetch();
     });
   }, [currentUserId, refetch]);

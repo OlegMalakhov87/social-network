@@ -2,9 +2,15 @@ export * from './api/dialogApi'; // Выполняет запросы диало
 
 export { getMessageActions } from './lib/getMessageActions'; // Возвращает действия сообщения.
 export {
+  publishChatCleared,
+  publishMessageHidden,
   publishMessagesRead,
+  publishMessageUpdated,
   publishNewMessage,
+  subscribeChatCleared,
+  subscribeMessageHidden,
   subscribeMessagesRead,
+  subscribeMessageUpdated,
   subscribeNewMessage,
 } from './lib/messageEvents'; // Публикует новое сообщение и подписывает обработчик.
 export { normalizeDialogs } from './lib/normalizeDialog'; // Приводит диалог к формату карточки.
