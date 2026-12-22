@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Message } from '../../../entities/dialog';
 import { normalizeSharedMessage } from '../../../entities/shared-entity';
 import { MessageForm } from '../../../features/dialogs';
 import { useShareEntity } from '../../../features/shared-entities';
-import { useInfiniteScrollTrigger } from '../../../shared/hooks';
+import { useInfiniteScrollTrigger, useNotify } from '../../../shared/hooks';
+import { getApiErrorDisplay } from '../../../shared/lib';
 import {
+  ConfirmDialog,
   ContentState,
   EntityHeader,
   EntityMeta,
@@ -65,6 +73,58 @@ export const ChatGrid = ({
   partnerOnline,
 }) => {
   const navigate = useNavigate();
+
+  const notify = useNotify();
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  const [isClearingChat, setIsClearingChat] = useState(false);
+
+  /**
+   * Открывает окно подтверждения очистки переписки.
+   */
+  const handleOpenClearDialog = () => {
+    if (typeof onClearChat === 'function') {
+      setIsClearDialogOpen(true);
+    }
+  };
+
+  /**
+   * Закрывает окно подтверждения, если очистка не выполняется.
+   */
+  const handleCloseClearDialog = () => {
+    if (!isClearingChat) {
+      setIsClearDialogOpen(false);
+    }
+  };
+
+  /**
+   * Очищает переписку после подтверждения пользователя.
+   */
+  const handleConfirmClearChat = async () => {
+    if (
+      !selectedUser?.id ||
+      typeof onClearChat !== 'function' ||
+      isClearingChat
+    ) {
+      return;
+    }
+
+    setIsClearingChat(true);
+
+    try {
+      const result = await onClearChat(selectedUser.id);
+
+      if (result === false) {
+        notify.error('Не удалось очистить переписку');
+        return;
+      }
+
+      setIsClearDialogOpen(false);
+    } catch (error) {
+      notify.error(getApiErrorDisplay(error, 'Не удалось очистить переписку'));
+    } finally {
+      setIsClearingChat(false);
+    }
+  };
 
   const messagesListRef = useRef(null);
   const scrollRestoreRef = useRef(null);
@@ -212,11 +272,13 @@ export const ChatGrid = ({
     };
   }, [messages, selectedUser?.id, markAsRead]);
 
+  // Обрабатывает совместно используемые сущности.
   const { shareEntity } = useShareEntity({
     normalizeFn: normalizeSharedMessage,
     onSuccess: () => navigate('/messages'),
   });
 
+  // Запускает загрузку новых сообщений при достижении конца списка.
   const loadMoreRef = useInfiniteScrollTrigger({
     hasMore:
       hasMore && !isLoadingMessages && messages.length > 0 && !messagesError,
@@ -279,11 +341,23 @@ export const ChatGrid = ({
             icon="🗑️"
             variant="ghost"
             size="sm"
-            onClick={() => onClearChat?.(selectedUser.id)}
+            onClick={handleOpenClearDialog}
             ariaLabel="Очистить чат"
           />
         </div>
       </EntityHeader>
+
+      <ConfirmDialog
+        isOpen={isClearDialogOpen}
+        onClose={handleCloseClearDialog}
+        onConfirm={handleConfirmClearChat}
+        title="Очистить переписку?"
+        description="История сообщений будет скрыта только у вас. У собеседника она останется."
+        confirmText="Очистить"
+        cancelText="Отмена"
+        confirmVariant="danger"
+        loading={isClearingChat}
+      />
 
       <div
         ref={messagesListRef}
