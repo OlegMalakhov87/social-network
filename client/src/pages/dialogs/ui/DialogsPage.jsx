@@ -240,6 +240,7 @@ export const DialogsPage = () => {
           ) : (
             <div className={style.chatCol}>
               <ChatGrid
+                key={partnerId}
                 messages={messages}
                 currentUserId={currentUserId}
                 selectedUser={selectedUser}
