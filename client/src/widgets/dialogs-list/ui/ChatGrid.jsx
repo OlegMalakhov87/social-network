@@ -182,11 +182,34 @@ export const ChatGrid = ({
     currentUserId,
   ]);
 
-  // Отмечает сообщения прочитанными, когда переписка уже загружена.
+  // Отмечает сообщения прочитанными только в активной вкладке.
   useEffect(() => {
-    if (messages.length > 0 && selectedUser?.id) {
-      markAsRead?.();
+    if (
+      messages.length === 0 ||
+      !selectedUser?.id ||
+      typeof markAsRead !== 'function'
+    ) {
+      return;
     }
+
+    const markVisibleMessagesAsRead = () => {
+      if (document.visibilityState === 'visible') {
+        void markAsRead();
+      }
+    };
+
+    // Проверяет видимость при открытии переписки и изменении сообщений.
+    markVisibleMessagesAsRead();
+
+    // Повторно проверяет видимость при возвращении на вкладку.
+    document.addEventListener('visibilitychange', markVisibleMessagesAsRead);
+
+    return () => {
+      document.removeEventListener(
+        'visibilitychange',
+        markVisibleMessagesAsRead
+      );
+    };
   }, [messages, selectedUser?.id, markAsRead]);
 
   const { shareEntity } = useShareEntity({
