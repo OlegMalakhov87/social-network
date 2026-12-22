@@ -2,7 +2,11 @@ import { configureStore } from '@reduxjs/toolkit';
 import { act, renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
-import { hideMessageApi, updateMessageApi } from '../../../entities/dialog';
+import {
+  clearChatApi,
+  hideMessageApi,
+  updateMessageApi,
+} from '../../../entities/dialog';
 
 import { useDialogsActions } from './useDialogsActions';
 
@@ -110,4 +114,34 @@ test('Не скрывает сообщение при ошибке удален�
 
   expect(removeOptimistic).not.toHaveBeenCalled();
   expect(refetchMessages).not.toHaveBeenCalled();
+});
+
+test('Очищает переписку и обновляет сообщения и диалоги', async () => {
+  clearChatApi.mockResolvedValue({});
+
+  const { result, refetchDialogs, refetchMessages } = renderActions();
+
+  await act(async () => {
+    await expect(result.current.clearChat(42)).resolves.toBe(true);
+  });
+
+  expect(clearChatApi).toHaveBeenCalledWith(42);
+  expect(refetchMessages).toHaveBeenCalledTimes(1);
+  expect(refetchDialogs).toHaveBeenCalledTimes(1);
+});
+
+test('Обновляет данные и пробрасывает ошибку при неудачной очистке', async () => {
+  clearChatApi.mockRejectedValue(new Error('Network Error'));
+
+  const { result, refetchDialogs, refetchMessages } = renderActions();
+
+  await act(async () => {
+    await expect(result.current.clearChat(42)).rejects.toMatchObject({
+      message: 'Network Error',
+    });
+  });
+
+  expect(clearChatApi).toHaveBeenCalledWith(42);
+  expect(refetchMessages).toHaveBeenCalledTimes(1);
+  expect(refetchDialogs).toHaveBeenCalledTimes(1);
 });

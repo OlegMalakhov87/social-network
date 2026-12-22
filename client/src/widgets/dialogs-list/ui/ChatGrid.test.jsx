@@ -1,7 +1,16 @@
-import { act, render } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import { ChatGrid } from './ChatGrid';
+
+const mockNotifyError = jest.fn();
+const mockNotifySuccess = jest.fn();
 
 jest.mock('../../../entities/dialog', () => ({
   Message: ({ message }) => <div>{message.content}</div>,
@@ -23,13 +32,43 @@ jest.mock('../../../features/shared-entities', () => ({
 
 jest.mock('../../../shared/hooks', () => ({
   useInfiniteScrollTrigger: () => jest.fn(),
+  useNotify: () => ({
+    error: mockNotifyError,
+    success: mockNotifySuccess,
+  }),
 }));
 
 jest.mock('../../../shared/ui', () => ({
+  ConfirmDialog: ({
+    isOpen,
+    onClose,
+    onConfirm,
+    title,
+    description,
+    confirmText,
+    cancelText,
+    loading,
+  }) =>
+    isOpen ? (
+      <div role="dialog" aria-label={title} aria-busy={loading}>
+        <p>{description}</p>
+
+        <button type="button" onClick={onClose} disabled={loading}>
+          {cancelText}
+        </button>
+
+        <button type="button" onClick={onConfirm} disabled={loading}>
+          {confirmText}
+        </button>
+      </div>
+    ) : null,
+
   ContentState: ({ children }) => <div>{children}</div>,
   EntityHeader: ({ children }) => <header>{children}</header>,
   EntityMeta: () => <div />,
-  IconButton: () => <button type="button" />,
+  IconButton: ({ onClick, ariaLabel }) => (
+    <button type="button" onClick={onClick} aria-label={ariaLabel} />
+  ),
   InfiniteScrollFooter: () => <div />,
 }));
 
@@ -198,5 +237,75 @@ describe('ChatGrid: отметка прочтения', () => {
     });
 
     expect(markAsRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatGrid: очистка переписки', () => {
+  test('запрашивает подтверждение перед очисткой', () => {
+    const onClearChat = jest.fn();
+
+    renderChat({ onClearChat });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить чат' }));
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Очистить переписку?',
+      })
+    ).toBeInTheDocument();
+
+    expect(onClearChat).not.toHaveBeenCalled();
+  });
+
+  test('отменяет очистку без обращения к серверу', () => {
+    const onClearChat = jest.fn();
+
+    renderChat({ onClearChat });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить чат' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+
+    expect(onClearChat).not.toHaveBeenCalled();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('очищает переписку после подтверждения', async () => {
+    const onClearChat = jest.fn().mockResolvedValue(true);
+
+    renderChat({ onClearChat });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить чат' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить' }));
+
+    await waitFor(() => {
+      expect(onClearChat).toHaveBeenCalledWith(7);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  test('показывает ошибку и оставляет окно открытым при сбое', async () => {
+    const onClearChat = jest.fn().mockRejectedValue(new Error('Network Error'));
+
+    renderChat({ onClearChat });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить чат' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить' }));
+
+    await waitFor(() => {
+      expect(mockNotifyError).toHaveBeenCalledWith('Network Error');
+    });
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Очистить переписку?',
+      })
+    ).toBeInTheDocument();
   });
 });
