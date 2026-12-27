@@ -67,13 +67,16 @@ export const fetchMessageById = async (messageId) => {
  *
  * @param {number} receiverId - Идентификатор собеседника
  * @param {string} content - Текст сообщения
+ * @param {string} [clientRequestId] - Идентификатор запроса
  * @returns {Promise<Object>} Сообщение
  */
-export const sendMessageApi = async (receiverId, content) => {
+export const sendMessageApi = async (receiverId, content, clientRequestId) => {
   const response = await api.post(`/messages/send`, {
     receiverId,
     content,
+    ...(clientRequestId ? { clientRequestId } : {}),
   });
+
   return MessageSchema.parse(response.data?.message);
 };
 

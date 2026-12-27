@@ -26,6 +26,14 @@ module.exports = {
         type: Sequelize.TEXT,
         allowNull: false,
       },
+      clientRequestId: {
+        type: Sequelize.UUID,
+        allowNull: true,
+      },
+      clientRequestHash: {
+        type: Sequelize.STRING(64),
+        allowNull: true,
+      },
       isRead: {
         type: Sequelize.BOOLEAN,
         allowNull: false,
@@ -66,6 +74,10 @@ module.exports = {
         },
       },
       name: 'preventSelfMessage',
+    });
+    await queryInterface.addIndex('Messages', ['senderId', 'clientRequestId'], {
+      unique: true,
+      name: 'messages_sender_client_request_id_unique',
     });
     await queryInterface.addIndex('Messages', ['senderId', 'createdAt'], {
       name: 'messagesSenderCreatedAt',

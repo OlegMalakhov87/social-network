@@ -46,6 +46,15 @@ module.exports = (sequelize, DataTypes) => {
           notEmpty: true,
         },
       },
+      clientRequestId: {
+        type: DataTypes.UUID,
+        allowNull: true,
+      },
+
+      clientRequestHash: {
+        type: DataTypes.STRING(64),
+        allowNull: true,
+      },
       isRead: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
@@ -73,6 +82,11 @@ module.exports = (sequelize, DataTypes) => {
       modelName: 'Message',
       tableName: 'Messages',
       timestamps: true,
+      defaultScope: {
+        attributes: {
+          exclude: ['clientRequestId', 'clientRequestHash'],
+        },
+      },
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       // underscored: true,

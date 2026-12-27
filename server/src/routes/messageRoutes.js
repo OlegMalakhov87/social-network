@@ -47,8 +47,8 @@ messageRoutes.get(
 // Отправляет сообщение собеседнику.
 messageRoutes.post(
   '/send',
-  validateCreateMessage,
   authMiddleware,
+  validateCreateMessage,
   messageSenderLimiter,
   messagePairLimiter,
   messageController.sendMessage
