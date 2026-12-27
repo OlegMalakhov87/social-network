@@ -23,6 +23,11 @@ const validateCreateMessage = [
     .isLength({ min: 1, max: 2000 })
     .withMessage('Сообщение от 1 до 2000 символов'),
 
+  body('clientRequestId')
+    .optional()
+    .isUUID('4')
+    .withMessage('Идентификатор запроса должен быть UUID версии 4'),
+
   validateErrors('Ошибка отправки сообщения'),
 ];
 

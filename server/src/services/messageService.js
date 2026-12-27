@@ -1,4 +1,5 @@
-const { Op, QueryTypes } = require('sequelize');
+const { createHash } = require('node:crypto');
+const { Op, QueryTypes, UniqueConstraintError } = require('sequelize');
 
 const { sequelize, Message, User, Like, Friend } = require('../../db/models');
 const {
@@ -8,6 +9,65 @@ const {
 const { createError } = require('../utils/createError');
 const { likeCountLiteral } = require('../utils/likeCountLiteral');
 const { fetchLikedIds } = require('../utils/fetchLikedIds');
+
+/**
+ * Формирует хеш параметров отправки.
+ *
+ * @param {number} senderId - Идентификатор отправителя
+ * @param {number} receiverId - Идентификатор получателя
+ * @param {string} content - Содержимое сообщения
+ * @returns {string} SHA-256 хеш запроса
+ */
+const createMessageRequestHash = (senderId, receiverId, content) =>
+  createHash('sha256')
+    .update(JSON.stringify({ senderId, receiverId, content }))
+    .digest('hex');
+
+/**
+ * Ищет сообщение по идентификатору запроса.
+ *
+ * @param {number} senderId - Идентификатор отправителя
+ * @param {string} clientRequestId - Идентификатор запроса
+ * @returns {Promise<Object|null>} Найденное сообщение
+ */
+const findMessageByRequestId = (senderId, clientRequestId) =>
+  Message.unscoped().findOne({
+    where: { senderId, clientRequestId },
+    attributes: ['id', 'clientRequestHash'],
+  });
+
+/**
+ * Возвращает существующее сообщение при повторном запросе.
+ *
+ * @param {Object} existingMessage - Найденное сообщение
+ * @param {string} requestHash - Хеш текущего запроса
+ * @returns {Promise<Object>} Результат отправки
+ */
+const resolveIdempotentMessage = async (existingMessage, requestHash) => {
+  if (existingMessage.clientRequestHash !== requestHash) {
+    throw createError(
+      'Идентификатор запроса уже использован для другого сообщения',
+      409,
+      'IDEMPOTENCY_KEY_REUSED'
+    );
+  }
+
+  const message = await Message.findByPk(existingMessage.id, {
+    include: [
+      { model: User, as: 'sender', attributes: ['id', 'name', 'avatarUrl'] },
+      { model: User, as: 'receiver', attributes: ['id', 'name', 'avatarUrl'] },
+    ],
+  });
+
+  if (!message) {
+    throw createError('Сообщение не найдено', 404, 'MESSAGE_NOT_FOUND');
+  }
+
+  return {
+    message: message.toJSON(),
+    created: false,
+  };
+};
 
 const messageService = {
   /**
@@ -260,12 +320,13 @@ const messageService = {
   /**
    * Отправляет сообщение.
    *
-   * @param {number} currentUserId - Идентификатор текущего пользователя
+   * @param {number} currentUserId - Идентификатор отправителя
    * @param {number} receiverId - Идентификатор получателя
-   * @param {string} content - Текст сообщения
-   * @returns {Promise<Object>} { message }.
+   * @param {string} content - Содержимое сообщения
+   * @param {string} [clientRequestId] - Идентификатор запроса
+   * @returns {Promise<Object>} Результат отправки
    */
-  async sendMessage(currentUserId, receiverId, content) {
+  async sendMessage(currentUserId, receiverId, content, clientRequestId) {
     if (currentUserId === receiverId) {
       throw createError(
         'Нельзя отправить сообщение самому себе',
@@ -274,7 +335,28 @@ const messageService = {
       );
     }
 
-    const receiver = await User.findByPk(receiverId, { attributes: ['id'] });
+    const normalizedContent = content.trim();
+
+    const requestHash = clientRequestId
+      ? createMessageRequestHash(currentUserId, receiverId, normalizedContent)
+      : null;
+
+    // Проверяет результат предыдущей попытки до повторной проверки сущности.
+    if (clientRequestId) {
+      const existingMessage = await findMessageByRequestId(
+        currentUserId,
+        clientRequestId
+      );
+
+      if (existingMessage) {
+        return resolveIdempotentMessage(existingMessage, requestHash);
+      }
+    }
+
+    const receiver = await User.findByPk(receiverId, {
+      attributes: ['id'],
+    });
+
     if (!receiver) {
       throw createError('Получатель не найден', 404, 'USER_NOT_FOUND');
     }
@@ -301,12 +383,12 @@ const messageService = {
 
     // Проверяет пересылаемую сущность до сохранения сообщения.
     const verifiedContent = await resolveSharedMessageContent(
-      content.trim(),
+      normalizedContent,
       currentUserId,
       receiverId
     );
 
-    const newMessage = await Message.create({
+    const messageData = {
       senderId: currentUserId,
       receiverId,
       content: verifiedContent,
@@ -314,22 +396,50 @@ const messageService = {
       isEdited: false,
       deletedBySender: false,
       deletedByReceiver: false,
-    });
-
-    const messageWithUsers = await Message.findByPk(newMessage.id, {
-      include: [
-        { model: User, as: 'sender', attributes: ['id', 'name', 'avatarUrl'] },
-        {
-          model: User,
-          as: 'receiver',
-          attributes: ['id', 'name', 'avatarUrl'],
-        },
-      ],
-    });
-
-    return {
-      message: messageWithUsers.toJSON(),
     };
+
+    if (clientRequestId) {
+      messageData.clientRequestId = clientRequestId;
+      messageData.clientRequestHash = requestHash;
+    }
+
+    try {
+      const newMessage = await Message.create(messageData);
+
+      const messageWithUsers = await Message.findByPk(newMessage.id, {
+        include: [
+          {
+            model: User,
+            as: 'sender',
+            attributes: ['id', 'name', 'avatarUrl'],
+          },
+          {
+            model: User,
+            as: 'receiver',
+            attributes: ['id', 'name', 'avatarUrl'],
+          },
+        ],
+      });
+
+      return {
+        message: messageWithUsers.toJSON(),
+        created: true,
+      };
+    } catch (error) {
+      // Обрабатывает гонку двух одинаковых запросов.
+      if (!clientRequestId || !(error instanceof UniqueConstraintError)) {
+        throw error;
+      }
+
+      const existingMessage = await findMessageByRequestId(
+        currentUserId,
+        clientRequestId
+      );
+
+      if (!existingMessage) throw error;
+
+      return resolveIdempotentMessage(existingMessage, requestHash);
+    }
   },
 
   /**

@@ -1,4 +1,3 @@
-
 const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
@@ -24,12 +23,7 @@ const app = require('../../src/app');
 const { redis } = require('../../src/lib/redis');
 const refreshSessionService = require('../../src/services/refreshSessionService');
 
-const {
-  sequelize,
-  User,
-  Message,
-  RefreshSession,
-} = require('../../db/models');
+const { sequelize, User, Message, RefreshSession } = require('../../db/models');
 
 const { destroyRecords } = require('../helpers/cleanup');
 
@@ -45,6 +39,24 @@ const createTestEmail = () =>
 
 let server;
 let baseUrl;
+
+/**
+ * Отправляет POST-запрос.
+ *
+ * @param {string} path - Путь запроса
+ * @param {string} token - JWT
+ * @param {Object} body - Тело запроса
+ * @returns {Promise<Response>} HTTP-ответ
+ */
+const post = (path, token, body) =>
+  fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
 
 /**
  * Создаёт тестового пользователя.
@@ -68,11 +80,9 @@ const createUser = async (name) =>
 const createToken = async (user) => {
   const { sessionId } = await refreshSessionService.create(user.id);
 
-  return jwt.sign(
-    { id: user.id, sid: sessionId },
-    process.env.JWT_SECRET,
-    { expiresIn: '15m' }
-  );
+  return jwt.sign({ id: user.id, sid: sessionId }, process.env.JWT_SECRET, {
+    expiresIn: '15m',
+  });
 };
 
 /**
@@ -184,11 +194,9 @@ test('изменение сообщения уведомляет обоих уч
     const token = await createToken(sender);
     const message = await createMessage(sender.id, receiver.id);
 
-    const response = await patch(
-      `/api/messages/${message.id}/edit`,
-      token,
-      { content: 'Обновлённый текст' }
-    );
+    const response = await patch(`/api/messages/${message.id}/edit`, token, {
+      content: 'Обновлённый текст',
+    });
 
     assert.equal(response.status, 200);
 
@@ -197,9 +205,7 @@ test('изменение сообщения уведомляет обоих уч
     assert.equal(notifications.length, 2);
 
     for (const userId of [sender.id, receiver.id]) {
-      const notification = notifications.find(
-        (item) => item.userId === userId
-      );
+      const notification = notifications.find((item) => item.userId === userId);
 
       assert.ok(notification);
 
@@ -222,10 +228,7 @@ test('скрытие сообщения уведомляет только ини
     const token = await createToken(receiver);
     const message = await createMessage(sender.id, receiver.id);
 
-    const response = await patch(
-      `/api/messages/${message.id}/hide`,
-      token
-    );
+    const response = await patch(`/api/messages/${message.id}/hide`, token);
 
     assert.equal(response.status, 200);
     await response.json();
@@ -259,10 +262,7 @@ test('очистка переписки уведомляет только ини
     await createMessage(sender.id, receiver.id);
     await createMessage(receiver.id, sender.id);
 
-    const response = await patch(
-      `/api/messages/clear/${receiver.id}`,
-      token
-    );
+    const response = await patch(`/api/messages/clear/${receiver.id}`, token);
 
     assert.equal(response.status, 200);
     await response.json();
@@ -278,6 +278,116 @@ test('очистка переписки уведомляет только ини
         },
       },
     ]);
+  } finally {
+    await cleanupUsers([sender, receiver]);
+  }
+});
+
+test('повторная отправка не создаёт сообщение и WebSocket-уведомления', async () => {
+  let sender;
+  let receiver;
+
+  try {
+    sender = await createUser('realtime-sender');
+    receiver = await createUser('realtime-receiver');
+
+    const token = await createToken(sender);
+    const clientRequestId = randomUUID();
+
+    const requestBody = {
+      receiverId: receiver.id,
+      content: 'Идемпотентное сообщение',
+      clientRequestId,
+    };
+
+    const firstResponse = await post('/api/messages/send', token, requestBody);
+
+    assert.equal(firstResponse.status, 201);
+
+    const firstResult = await firstResponse.json();
+
+    assert.equal(firstResult.created, true);
+    assert.ok(firstResult.message.id);
+    assert.equal(notifications.length, 2);
+
+    for (const userId of [sender.id, receiver.id]) {
+      const notification = notifications.find((item) => item.userId === userId);
+
+      assert.ok(notification);
+      assert.equal(notification.payload.type, 'new_message');
+      assert.deepEqual(notification.payload.data, firstResult.message);
+    }
+
+    const retryResponse = await post('/api/messages/send', token, requestBody);
+
+    assert.equal(retryResponse.status, 200);
+
+    const retryResult = await retryResponse.json();
+
+    assert.equal(retryResult.created, false);
+    assert.equal(retryResult.message.id, firstResult.message.id);
+
+    // Повторный запрос не создаёт новых уведомлений.
+    assert.equal(notifications.length, 2);
+
+    const messageCount = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+        clientRequestId,
+      },
+    });
+
+    assert.equal(messageCount, 1);
+  } finally {
+    await cleanupUsers([sender, receiver]);
+  }
+});
+
+test('повторное использование UUID с другим содержимым возвращает 409', async () => {
+  let sender;
+  let receiver;
+
+  try {
+    sender = await createUser('realtime-sender');
+    receiver = await createUser('realtime-receiver');
+
+    const token = await createToken(sender);
+    const clientRequestId = randomUUID();
+
+    const firstResponse = await post('/api/messages/send', token, {
+      receiverId: receiver.id,
+      content: 'Первое сообщение',
+      clientRequestId,
+    });
+
+    assert.equal(firstResponse.status, 201);
+
+    const firstResult = await firstResponse.json();
+
+    assert.equal(firstResult.created, true);
+    assert.equal(notifications.length, 2);
+
+    const secondResponse = await post('/api/messages/send', token, {
+      receiverId: receiver.id,
+      content: 'Совершенно другое сообщение',
+      clientRequestId,
+    });
+
+    assert.equal(secondResponse.status, 409);
+
+    // Конфликт не создаёт дополнительных уведомлений.
+    assert.equal(notifications.length, 2);
+
+    const messageCount = await Message.count({
+      where: {
+        senderId: sender.id,
+        receiverId: receiver.id,
+        clientRequestId,
+      },
+    });
+
+    assert.equal(messageCount, 1);
   } finally {
     await cleanupUsers([sender, receiver]);
   }

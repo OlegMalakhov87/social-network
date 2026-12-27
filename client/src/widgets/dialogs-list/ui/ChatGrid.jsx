@@ -14,6 +14,7 @@ import { useShareEntity } from '../../../features/shared-entities';
 import { useInfiniteScrollTrigger, useNotify } from '../../../shared/hooks';
 import { getApiErrorDisplay } from '../../../shared/lib';
 import {
+  Button,
   ConfirmDialog,
   ContentState,
   EntityHeader,
@@ -42,6 +43,12 @@ import styles from './ChatGrid.module.css';
  * @param {Function} props.onSendMessage - Обработчик отправки сообщения
  * @param {Function} props.onDeleteMessage - Обработчик удаления сообщения
  * @param {Function} props.onUpdateMessage - Обработчик обновления сообщения
+ * @param {boolean} [props.isSharedPending=false] - Материал ожидает подтверждения отправки
+ * @param {boolean} [props.showSharedRetry=false] - Показывает повторную пересылку
+ * @param {string|null} [props.sharedSendError] - Причина ошибки пересылки
+ * @param {boolean} [props.isRetryingShared=false] - Выполняется повторная отправка
+ * @param {Function} [props.onRetryShared] - Повторяет пересылку
+ * @param {Function} [props.onCancelShared] - Отменяет пересылку
  * @param {Function} props.onToggleLike - Обработчик переключения отметки «нравится»
  * @param {Function} props.onBack - Обработчик возврата к списку диалогов
  * @param {Function} props.onPlayMedia - Обработчик воспроизведения медиа
@@ -65,6 +72,12 @@ export const ChatGrid = ({
   onSendMessage,
   onDeleteMessage,
   onUpdateMessage,
+  isSharedPending = false,
+  showSharedRetry = false,
+  sharedSendError = null,
+  isRetryingShared = false,
+  onRetryShared,
+  onCancelShared,
   onToggleLike,
   onBack,
   onPlayMedia,
@@ -72,11 +85,11 @@ export const ChatGrid = ({
   onClearChat,
   partnerOnline,
 }) => {
-  const navigate = useNavigate();
-
-  const notify = useNotify();
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
   const [isClearingChat, setIsClearingChat] = useState(false);
+
+  const navigate = useNavigate();
+  const notify = useNotify();
 
   /**
    * Открывает окно подтверждения очистки переписки.
@@ -272,13 +285,11 @@ export const ChatGrid = ({
     };
   }, [messages, selectedUser?.id, markAsRead]);
 
-  // Обрабатывает совместно используемые сущности.
   const { shareEntity } = useShareEntity({
     normalizeFn: normalizeSharedMessage,
     onSuccess: () => navigate('/messages'),
   });
 
-  // Запускает загрузку новых сообщений при достижении конца списка.
   const loadMoreRef = useInfiniteScrollTrigger({
     hasMore:
       hasMore && !isLoadingMessages && messages.length > 0 && !messagesError,
@@ -358,6 +369,53 @@ export const ChatGrid = ({
         confirmVariant="danger"
         loading={isClearingChat}
       />
+
+      {showSharedRetry && (
+        <div
+          className={styles.shareRetryPanel}
+          role={isSharedPending ? 'status' : 'alert'}
+        >
+          <div className={styles.shareRetryContent}>
+            <strong>
+              {isRetryingShared
+                ? 'Отправка материала'
+                : isSharedPending
+                  ? 'Поделиться материалом?'
+                  : 'Не удалось переслать материал'}
+            </strong>
+
+            <p>
+              {isSharedPending
+                ? `Отправить выбранный материал пользователю ${selectedUser.name}?`
+                : sharedSendError ||
+                  'Материал сохранён. Можно повторить отправку или отменить её.'}
+            </p>
+          </div>
+
+          <div className={styles.shareRetryActions}>
+            <Button
+              size="sm"
+              loading={isRetryingShared}
+              onClick={onRetryShared}
+            >
+              {isRetryingShared
+                ? 'Отправляем...'
+                : isSharedPending
+                  ? 'Отправить'
+                  : 'Повторить'}
+            </Button>
+
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={isRetryingShared}
+              onClick={onCancelShared}
+            >
+              Отменить пересылку
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div
         ref={messagesListRef}

@@ -83,15 +83,20 @@ const messageController = {
    */
   sendMessage: async (req, res, next) => {
     try {
-      const { receiverId, content } = req.body;
+      const { receiverId, content, clientRequestId } = req.body;
       const currentUserId = Number(req.user?.id);
+
       const result = await messageService.sendMessage(
         currentUserId,
         Number(receiverId),
-        content
+        content,
+        clientRequestId
       );
 
-      res.status(201).json(result);
+      res.status(result.created ? 201 : 200).json(result);
+
+      // Повторный запрос не должен создавать новое уведомление.
+      if (!result.created) return;
 
       // Синхронизирует новое сообщение во всех вкладках обоих участников.
       const payload = {
