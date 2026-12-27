@@ -101,7 +101,6 @@ module.exports = {
     await queryInterface.addIndex('News', ['archivedAt', 'createdAt']);
     await queryInterface.addIndex('News', ['origin']);
     await queryInterface.addIndex('News', ['externalUrl']);
-    await queryInterface.addIndex('News', ['source', 'externalId']);
   },
 
   async down(queryInterface, Sequelize) {

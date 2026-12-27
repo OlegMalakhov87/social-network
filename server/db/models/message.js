@@ -76,11 +76,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       // underscored: true,
-      indexes: [
-        { fields: ['senderId', 'createdAt'] },
-        { fields: ['receiverId', 'createdAt'] },
-        { fields: ['senderId', 'receiverId', 'createdAt'] },
-      ],
     }
   );
   return Message;

@@ -96,10 +96,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        { fields: ['userId'] },
-        { fields: ['targetType', 'targetId', 'createdAt'] },
-      ],
     }
   );
   return Comment;

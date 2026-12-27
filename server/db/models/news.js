@@ -148,15 +148,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        { fields: ['category'] },
-        { fields: ['viewsCount'] },
-        { fields: ['type'] },
-        { fields: ['archivedAt', 'createdAt'] },
-        { fields: ['origin'] },
-        { fields: ['externalUrl'] },
-        { fields: ['source', 'externalId'] },
-      ],
     }
   );
   return News;

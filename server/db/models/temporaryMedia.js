@@ -1,7 +1,6 @@
 const { Model } = require('sequelize');
 
 module.exports = (sequelize, DataTypes) => {
-  
   class TemporaryMedia extends Model {
     static associate({ User }) {
       this.belongsTo(User, {
@@ -66,15 +65,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        {
-          unique: true,
-          fields: ['url'],
-        },
-        {
-          fields: ['expiresAt'],
-        },
-      ],
     }
   );
 
