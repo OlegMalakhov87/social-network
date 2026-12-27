@@ -139,15 +139,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        { fields: ['uploadedBy'] },
-        { fields: ['createdAt'] },
-        { fields: ['title'] },
-        { fields: ['artist'] },
-        { fields: ['category'] },
-        { fields: ['isPublic'] },
-        { fields: ['playsCount'] },
-      ],
     }
   );
 

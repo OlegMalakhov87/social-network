@@ -180,7 +180,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [{ fields: ['name'] }],
     }
   );
   return User;

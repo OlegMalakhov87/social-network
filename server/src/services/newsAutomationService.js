@@ -152,6 +152,7 @@ const newsAutomationService = {
           processedAt: new Date(),
         },
         {
+          conflictFields: ['source', 'externalId'],
           transaction,
         }
       );
@@ -287,17 +288,22 @@ const newsAutomationService = {
         result.processed += 1;
 
         if (!analysis.shouldPublish) {
-          await NewsIngestionRecord.upsert({
-            source: candidate.source,
-            externalId: candidate.externalId,
-            externalUrl: candidate.externalUrl,
+          await NewsIngestionRecord.upsert(
+            {
+              source: candidate.source,
+              externalId: candidate.externalId,
+              externalUrl: candidate.externalUrl,
 
-            status: 'rejected',
-            reason: analysis.reason,
-            lastError: null,
-            newsId: null,
-            processedAt: new Date(),
-          });
+              status: 'rejected',
+              reason: analysis.reason,
+              lastError: null,
+              newsId: null,
+              processedAt: new Date(),
+            },
+            {
+              conflictFields: ['source', 'externalId'],
+            }
+          );
           result.rejected += 1;
 
           console.log(

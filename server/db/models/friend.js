@@ -41,14 +41,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        {
-          fields: ['userId', 'friendId'],
-          unique: true,
-        },
-        { fields: ['userId', 'status'] },
-        { fields: ['friendId', 'status'] },
-      ],
     }
   );
   return Friend;

@@ -100,12 +100,6 @@ module.exports = (sequelize, DataTypes) => {
       createdAt: 'createdAt',
       updatedAt: 'updatedAt',
       //underscored: true,
-      indexes: [
-        { fields: ['userId'] },
-        { fields: ['userId', 'createdAt'] },
-        { fields: ['isPublic'] },
-        { fields: ['type'] },
-      ],
     }
   );
   return Post;
