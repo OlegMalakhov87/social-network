@@ -20,6 +20,10 @@ import { parseApiError } from '../../../shared/lib';
  * @param {Function} refetchDialogs - Повторяет загрузку диалогов
  * @param {Function} refetchMessages - Повторяет загрузку сообщений
  * @param {Function} getSharedEntity - Читает сохранённую сущность
+ * @param {Function} getSharedEntityRequestId - Читает идентификатор запроса
+ * @param {Function} bindSharedEntityReceiver - Закрепляет получателя пересылки
+ * @param {Function} getSharedEntityStatus - Возвращает состояние пересылки
+ * @param {Function} setSharedEntityStatus - Изменяет состояние пересылки
  * @param {Function} clearSharedEntity - Удаляет сохранённую сущность
  * @returns {{
  *   sendMessage: Function,
@@ -37,6 +41,10 @@ export const useDialogsActions = (
   refetchDialogs,
   refetchMessages,
   getSharedEntity,
+  getSharedEntityRequestId,
+  bindSharedEntityReceiver,
+  getSharedEntityStatus,
+  setSharedEntityStatus,
   clearSharedEntity
 ) => {
   const currentUser = useSelector(selectUser);
@@ -156,15 +164,36 @@ export const useDialogsActions = (
    * Отправляет ранее сохранённую сущность.
    *
    * @param {number} partnerId - Идентификатор получателя
+   * @param {Object} [options] - Параметры отправки
+   * @param {boolean} [options.retry=false] - Повторная отправка после ошибки
    * @returns {Promise<boolean>} Результат отправки
    */
   const sendSharedEntity = useCallback(
-    async (partnerId) => {
+    async (partnerId, { retry = false } = {}) => {
       if (!currentUserId || !partnerId) return false;
 
       const sharedEntity = getSharedEntity?.();
 
       if (!sharedEntity) return false;
+
+      const clientRequestId = getSharedEntityRequestId?.();
+
+      if (!clientRequestId) return false;
+
+      const status = getSharedEntityStatus?.() ?? 'pending';
+
+      // Не допускает повторную отправку во время активного запроса.
+      if (status === 'sending') return false;
+
+      // Не отправляет сохранённую сущность без явного повтора.
+      if (status === 'failed' && !retry) return false;
+
+      if (status !== 'pending' && status !== 'failed') return false;
+
+      // Закрепляет получателя при первой отправке и проверяет его при повторе.
+      if (!bindSharedEntityReceiver?.(partnerId)) return false;
+
+      setSharedEntityStatus?.('sending');
 
       const tempId = `temp-${crypto.randomUUID()}`;
 
@@ -178,22 +207,50 @@ export const useDialogsActions = (
       };
 
       addOptimistic?.(optimisticMsg);
+
       try {
-        const result = await sendMessageApi(partnerId, sharedEntity);
+        const result = await sendMessageApi(
+          partnerId,
+          sharedEntity,
+          clientRequestId
+        );
+
         replaceOptimistic?.(tempId, result);
-        clearSharedEntity?.();
+
+        // Очищает только сущность, соответствующую завершённому запросу.
+        if (getSharedEntityRequestId?.() === clientRequestId) {
+          clearSharedEntity?.();
+        }
+
+        // Обновляет список диалогов после успешной пересылки.
+        void Promise.resolve()
+          .then(() => refetchDialogs?.())
+          .catch((error) => {
+            console.error('Ошибка обновления списка диалогов:', error);
+          });
+
         return true;
       } catch (error) {
         replaceOptimistic?.(tempId, null);
+
+        if (getSharedEntityRequestId?.() === clientRequestId) {
+          setSharedEntityStatus?.('failed');
+        }
+
         throw parseApiError(error, 'Ошибка отправки сообщения');
       }
     },
     [
       currentUserId,
       getSharedEntity,
+      getSharedEntityRequestId,
+      bindSharedEntityReceiver,
+      getSharedEntityStatus,
+      setSharedEntityStatus,
       clearSharedEntity,
       replaceOptimistic,
       addOptimistic,
+      refetchDialogs,
     ]
   );
 

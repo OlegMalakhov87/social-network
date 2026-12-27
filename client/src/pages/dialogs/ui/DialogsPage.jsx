@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import {
@@ -8,7 +8,6 @@ import {
 } from '../../../features/dialogs';
 import { useShareEntity } from '../../../features/shared-entities';
 import { useOnline, useProfile } from '../../../features/users';
-import { useNotify } from '../../../shared/hooks';
 import { getApiErrorDisplay } from '../../../shared/lib';
 import {
   ErrorBoundary,
@@ -32,7 +31,10 @@ export const DialogsPage = () => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [messageVideo, setMessageVideo] = useState(null);
-  const notify = useNotify();
+  const [shareUi, setShareUi] = useState({
+    retrying: false,
+    error: null,
+  });
   const parsedUserId = Number(userParam);
 
   const partnerId =
@@ -40,8 +42,15 @@ export const DialogsPage = () => {
       ? parsedUserId
       : null;
 
-  // Читает общую сущность из sessionStorage.
-  const { getSharedEntity, clearSharedEntity } = useShareEntity({});
+  const {
+    getSharedEntity,
+    getSharedEntityRequestId,
+    bindSharedEntityReceiver,
+    getSharedEntityReceiverId,
+    getSharedEntityStatus,
+    setSharedEntityStatus,
+    clearSharedEntity,
+  } = useShareEntity({});
 
   const {
     dialogs,
@@ -96,6 +105,10 @@ export const DialogsPage = () => {
     refetchDialogs,
     refetchMessages,
     getSharedEntity,
+    getSharedEntityRequestId,
+    bindSharedEntityReceiver,
+    getSharedEntityStatus,
+    setSharedEntityStatus,
     clearSharedEntity
   );
 
@@ -105,20 +118,81 @@ export const DialogsPage = () => {
   const { currentTrack, playTrack, togglePlay } = useAudioPlayer();
 
   /**
-   * Отправляет выбранную сущность после открытия диалога.
-   * При отказе показывает сообщение сервера и сбрасывает
-   * незавершённую пересылку.
+   * Отправляет выбранный материал после подтверждения получателя.
+   * Повторная попытка использует сохранённый идентификатор запроса.
+   *
+   * @returns {Promise<void>} Завершает попытку отправки
    */
-  useEffect(() => {
-    if (!selectedUser?.id) return;
+  const handleSendSharedEntity = useCallback(async () => {
+    const receiverId = selectedUser?.id;
+    const sharedEntity = getSharedEntity();
+    const status = getSharedEntityStatus();
+    const boundReceiverId = getSharedEntityReceiverId();
 
-    void sendSharedEntity(selectedUser.id).catch((error) => {
-      // Не повторяет автоматически неудачную пересылку при следующем выборе собеседника.
-      clearSharedEntity();
+    const isInitialSend = status === 'pending' && boundReceiverId === null;
 
-      notify.error(getApiErrorDisplay(error, 'Не удалось переслать сообщение'));
-    });
-  }, [selectedUser?.id, sendSharedEntity, clearSharedEntity, notify]);
+    const isRetry = status === 'failed' && boundReceiverId === receiverId;
+
+    if (
+      !receiverId ||
+      !sharedEntity ||
+      shareUi.retrying ||
+      (!isInitialSend && !isRetry)
+    ) {
+      return;
+    }
+
+    setShareUi({ retrying: true, error: null });
+
+    try {
+      const sent = await sendSharedEntity(receiverId, {
+        retry: isRetry,
+      });
+
+      setShareUi({
+        retrying: false,
+        error: sent ? null : 'Не удалось отправить материал',
+      });
+    } catch (error) {
+      setShareUi({
+        retrying: false,
+        error: getApiErrorDisplay(error, 'Не удалось переслать материал'),
+      });
+    }
+  }, [
+    selectedUser?.id,
+    shareUi.retrying,
+    getSharedEntity,
+    getSharedEntityReceiverId,
+    getSharedEntityStatus,
+    sendSharedEntity,
+  ]);
+
+  /**
+   * Отменяет пересылку, если отправка не выполняется.
+   *
+   * @returns {void}
+   */
+  const handleCancelSharedEntity = useCallback(() => {
+    const receiverId = getSharedEntityReceiverId();
+
+    if (
+      shareUi.retrying ||
+      getSharedEntityStatus() === 'sending' ||
+      (receiverId !== null && receiverId !== selectedUser?.id)
+    ) {
+      return;
+    }
+
+    clearSharedEntity();
+    setShareUi({ retrying: false, error: null });
+  }, [
+    shareUi.retrying,
+    selectedUser?.id,
+    getSharedEntityReceiverId,
+    getSharedEntityStatus,
+    clearSharedEntity,
+  ]);
 
   /**
    * Cообщает вызывающему коду, действительно ли успешно выполнилась операция прочтения.
@@ -212,7 +286,31 @@ export const DialogsPage = () => {
     [currentTrack?.id, playTrack, togglePlay]
   );
 
+  /**
+   * Закрывает видео.
+   *
+   * @returns {void}
+   */
   const handleCloseVideo = useCallback(() => setMessageVideo(null), []);
+
+  const sharedStatus = getSharedEntityStatus();
+  const sharedReceiverId = getSharedEntityReceiverId();
+
+  const isSharedPending =
+    sharedStatus === 'pending' && sharedReceiverId === null;
+
+  /**
+   * Флаг, показывающий, нужно ли отображать панель повторной пересылки.
+   *
+   * @type {boolean}
+   */
+  const showSharedRetry = Boolean(
+    selectedUser?.id &&
+    getSharedEntity() &&
+    (isSharedPending ||
+      (sharedReceiverId === selectedUser.id &&
+        (sharedStatus === 'failed' || shareUi.retrying)))
+  );
 
   return (
     <ErrorBoundary>
@@ -255,6 +353,12 @@ export const DialogsPage = () => {
                 onSendMessage={sendMessage}
                 onDeleteMessage={deleteMessage}
                 onUpdateMessage={updateMessage}
+                isSharedPending={isSharedPending}
+                showSharedRetry={showSharedRetry}
+                sharedSendError={shareUi.error}
+                isRetryingShared={shareUi.retrying}
+                onRetryShared={handleSendSharedEntity}
+                onCancelShared={handleCancelSharedEntity}
                 onToggleLike={toggleLike}
                 onBack={handleBack}
                 onPlayMedia={handlePlayMedia}

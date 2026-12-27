@@ -39,6 +39,11 @@ jest.mock('../../../shared/hooks', () => ({
 }));
 
 jest.mock('../../../shared/ui', () => ({
+  Button: ({ children, onClick, disabled, loading }) => (
+    <button type="button" onClick={onClick} disabled={disabled || loading}>
+      {children}
+    </button>
+  ),
   ConfirmDialog: ({
     isOpen,
     onClose,
@@ -307,5 +312,84 @@ describe('ChatGrid: очистка переписки', () => {
         name: 'Очистить переписку?',
       })
     ).toBeInTheDocument();
+  });
+});
+
+describe('ChatGrid: повторная пересылка', () => {
+  test('не показывает панель без ошибки пересылки', () => {
+    renderChat();
+
+    expect(
+      screen.queryByText('Не удалось переслать материал')
+    ).not.toBeInTheDocument();
+  });
+
+  test('позволяет повторить или отменить пересылку', () => {
+    const onRetryShared = jest.fn();
+    const onCancelShared = jest.fn();
+
+    renderChat({
+      showSharedRetry: true,
+      sharedSendError: 'Network Error',
+      onRetryShared,
+      onCancelShared,
+    });
+
+    expect(screen.getByText('Network Error')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(onRetryShared).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отменить пересылку' }));
+    expect(onCancelShared).toHaveBeenCalledTimes(1);
+  });
+
+  test('блокирует действия во время повторной отправки', () => {
+    const onRetryShared = jest.fn();
+    const onCancelShared = jest.fn();
+
+    renderChat({
+      showSharedRetry: true,
+      isRetryingShared: true,
+      onRetryShared,
+      onCancelShared,
+    });
+
+    const retryButton = screen.getByRole('button', {
+      name: 'Отправляем...',
+    });
+
+    const cancelButton = screen.getByRole('button', {
+      name: 'Отменить пересылку',
+    });
+
+    expect(retryButton).toBeDisabled();
+    expect(cancelButton).toBeDisabled();
+
+    fireEvent.click(retryButton);
+    fireEvent.click(cancelButton);
+
+    expect(onRetryShared).not.toHaveBeenCalled();
+    expect(onCancelShared).not.toHaveBeenCalled();
+  });
+
+  test('ожидает подтверждения перед первой пересылкой', () => {
+    const onRetryShared = jest.fn();
+    const onCancelShared = jest.fn();
+
+    renderChat({
+      showSharedRetry: true,
+      isSharedPending: true,
+      onRetryShared,
+      onCancelShared,
+    });
+
+    expect(screen.getByText('Поделиться материалом?')).toBeInTheDocument();
+
+    expect(onRetryShared).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+
+    expect(onRetryShared).toHaveBeenCalledTimes(1);
   });
 });
