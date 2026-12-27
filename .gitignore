@@ -60,6 +60,8 @@ Thumbs.db
 
 .git/
 .vscode/
+.cursor/
+.claude/
 .idea/
 *.swp
 
