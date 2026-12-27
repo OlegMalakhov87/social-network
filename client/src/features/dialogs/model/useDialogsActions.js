@@ -216,7 +216,11 @@ export const useDialogsActions = (
         );
 
         replaceOptimistic?.(tempId, result);
-        clearSharedEntity?.();
+
+        // Очищает только сущность, соответствующую завершённому запросу.
+        if (getSharedEntityRequestId?.() === clientRequestId) {
+          clearSharedEntity?.();
+        }
 
         // Обновляет список диалогов после успешной пересылки.
         void Promise.resolve()
@@ -228,7 +232,10 @@ export const useDialogsActions = (
         return true;
       } catch (error) {
         replaceOptimistic?.(tempId, null);
-        setSharedEntityStatus?.('failed');
+
+        if (getSharedEntityRequestId?.() === clientRequestId) {
+          setSharedEntityStatus?.('failed');
+        }
 
         throw parseApiError(error, 'Ошибка отправки сообщения');
       }

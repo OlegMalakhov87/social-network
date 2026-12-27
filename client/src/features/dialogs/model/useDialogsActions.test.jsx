@@ -400,4 +400,97 @@ describe('Пересылка общей сущности', () => {
     expect(setSharedEntityStatus).not.toHaveBeenCalled();
     expect(clearSharedEntity).not.toHaveBeenCalled();
   });
+
+  test('ошибка старого запроса не меняет состояние нового материала', async () => {
+    let rejectRequest;
+
+    sendMessageApi.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          rejectRequest = reject;
+        })
+    );
+
+    const {
+      result,
+      getSharedEntity,
+      getSharedEntityRequestId,
+      getSharedEntityStatus,
+      setSharedEntityStatus,
+      clearSharedEntity,
+    } = renderActions();
+
+    const nextRequestId = '00000000-0000-4000-8000-000000000002';
+
+    getSharedEntity.mockReturnValue(sharedEntity);
+    getSharedEntityStatus.mockReturnValue('pending');
+    getSharedEntityRequestId
+      .mockReturnValueOnce(clientRequestId)
+      .mockReturnValue(nextRequestId);
+
+    let sendPromise;
+
+    act(() => {
+      sendPromise = result.current.sendSharedEntity(42);
+    });
+
+    await act(async () => {
+      rejectRequest(new Error('Network Error'));
+
+      await expect(sendPromise).rejects.toMatchObject({
+        message: 'Network Error',
+      });
+    });
+
+    expect(setSharedEntityStatus).toHaveBeenCalledWith('sending');
+    expect(setSharedEntityStatus).not.toHaveBeenCalledWith('failed');
+    expect(clearSharedEntity).not.toHaveBeenCalled();
+  });
+
+  test('успех старого запроса не удаляет новый материал', async () => {
+    let resolveRequest;
+
+    sendMessageApi.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve;
+        })
+    );
+
+    const {
+      result,
+      getSharedEntity,
+      getSharedEntityRequestId,
+      getSharedEntityStatus,
+      replaceOptimistic,
+      clearSharedEntity,
+    } = renderActions();
+
+    const nextRequestId = '00000000-0000-4000-8000-000000000002';
+
+    getSharedEntity.mockReturnValue(sharedEntity);
+    getSharedEntityStatus.mockReturnValue('pending');
+    getSharedEntityRequestId
+      .mockReturnValueOnce(clientRequestId)
+      .mockReturnValue(nextRequestId);
+
+    let sendPromise;
+
+    act(() => {
+      sendPromise = result.current.sendSharedEntity(42);
+    });
+
+    await act(async () => {
+      resolveRequest(serverMessage);
+
+      await expect(sendPromise).resolves.toBe(true);
+    });
+
+    expect(replaceOptimistic).toHaveBeenCalledWith(
+      expect.stringMatching(/^temp-/),
+      serverMessage
+    );
+
+    expect(clearSharedEntity).not.toHaveBeenCalled();
+  });
 });
