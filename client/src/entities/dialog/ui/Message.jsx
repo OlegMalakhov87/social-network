@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { getMessageActions } from '..';
 import { useNotify } from '../../../shared/hooks';
 import { getApiErrorDisplay } from '../../../shared/lib';
 import {
@@ -16,6 +15,11 @@ import {
   SharedEntityCard,
   getSharedEntityTypeLabel,
 } from '../../shared-entity';
+import { getMessageActions } from '../lib/getMessageActions';
+import {
+  MAX_MESSAGE_LENGTH,
+  isValidMessageLength,
+} from '../model/messageLimits';
 
 import style from './Message.module.css';
 
@@ -68,6 +72,11 @@ export const Message = ({
     const content = editText.trim();
 
     if (!content || !isEditing || isSaving || !onUpdate) return;
+
+    if (!isValidMessageLength(content)) {
+      notify.error(`Максимум ${MAX_MESSAGE_LENGTH} символов`);
+      return;
+    }
 
     setIsSaving(true);
 

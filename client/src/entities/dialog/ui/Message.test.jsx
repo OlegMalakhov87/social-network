@@ -141,4 +141,34 @@ describe('Message', () => {
 
     expect(onDelete).toHaveBeenCalledWith(1);
   });
+
+  test('Не сохраняет сообщение длиннее 2000 символов', async () => {
+    const onUpdate = jest.fn();
+    const content = 'а'.repeat(2001);
+
+    render(
+      <ToastProvider>
+        <Message message={createMessage()} isOwn={true} onUpdate={onUpdate} />
+      </ToastProvider>
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Редактировать сообщение',
+      })
+    );
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: content },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(
+      await screen.findByText('Максимум 2000 символов')
+    ).toBeInTheDocument();
+
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox')).toHaveValue(content);
+  });
 });
