@@ -452,7 +452,11 @@ const messageService = {
    */
   async updateMessage(currentUserId, messageId, updateData) {
     const msg = await Message.findOne({
-      where: { id: messageId, senderId: currentUserId },
+      where: {
+        id: messageId,
+        senderId: currentUserId,
+        deletedBySender: false,
+      },
     });
 
     if (!msg) {
