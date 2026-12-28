@@ -61,17 +61,28 @@ const assertLikeableAccess = async (target, targetId, currentUserId) => {
 
   if (target.dbType === 'Message') {
     const message = await Message.findByPk(targetId, {
-      attributes: ['id', 'senderId', 'receiverId'],
+      attributes: [
+        'id',
+        'senderId',
+        'receiverId',
+        'deletedBySender',
+        'deletedByReceiver',
+      ],
     });
 
-    if (!message) {
+    if (
+      !message ||
+      (message.senderId !== currentUserId &&
+        message.receiverId !== currentUserId)
+    ) {
       throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
     }
 
-    if (
-      message.senderId !== currentUserId &&
-      message.receiverId !== currentUserId
-    ) {
+    const isHidden =
+      (message.senderId === currentUserId && message.deletedBySender) ||
+      (message.receiverId === currentUserId && message.deletedByReceiver);
+
+    if (isHidden) {
       throw createError('Сущность не найдена', 404, 'ENTITY_NOT_FOUND');
     }
 
