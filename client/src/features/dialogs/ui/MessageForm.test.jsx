@@ -61,3 +61,44 @@ test('Очищает поле после успешной отправки', asy
     expect(input).toHaveValue('');
   });
 });
+
+test('Отправляет сообщение длиной 2000 символов', async () => {
+  const onSubmit = jest.fn().mockResolvedValue(true);
+  const content = 'а'.repeat(2000);
+
+  render(
+    <ToastProvider>
+      <MessageForm partnerId={42} onSubmit={onSubmit} />
+    </ToastProvider>
+  );
+
+  fireEvent.change(screen.getByPlaceholderText('Написать сообщение...'), {
+    target: { value: content },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить сообщение' }));
+
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith(42, content);
+  });
+});
+
+test('Не отправляет сообщение длиннее 2000 символов', async () => {
+  const onSubmit = jest.fn();
+
+  render(
+    <ToastProvider>
+      <MessageForm partnerId={42} onSubmit={onSubmit} />
+    </ToastProvider>
+  );
+
+  fireEvent.change(screen.getByPlaceholderText('Написать сообщение...'), {
+    target: { value: 'а'.repeat(2001) },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить сообщение' }));
+
+  expect(await screen.findByText('Максимум 2000 символов')).toBeInTheDocument();
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});

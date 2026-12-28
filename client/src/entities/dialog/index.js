@@ -17,6 +17,10 @@ export { normalizeDialogs } from './lib/normalizeDialog'; // Приводит д
 export { normalizeMessages } from './lib/normalizeMessage'; // Приводит сообщение к формату карточки.
 
 export * from './model/dialogsSchema'; // Описывает схемы диалогов.
+export {
+  isValidMessageLength,
+  MAX_MESSAGE_LENGTH,
+} from './model/messageLimits'; // Ограничения длины сообщения.
 export * from './model/messageSchema'; // Описывает схемы сообщений.
 
 export { Dialog } from './ui/Dialog'; // Отображает карточку диалога.

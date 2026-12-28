@@ -1,7 +1,11 @@
+import {
+  MAX_MESSAGE_LENGTH,
+  isValidMessageLength,
+} from '../../../entities/dialog';
 import { useForm, useNotify } from '../../../shared/hooks';
 import {
+  custom,
   getApiErrorDisplay,
-  maxLength,
   minLength,
   required,
 } from '../../../shared/lib';
@@ -26,7 +30,7 @@ export const MessageForm = ({ partnerId, onSubmit }) => {
       content: [
         required('Напишите сообщение'),
         minLength(1, 'Минимум 1 символ'),
-        maxLength(1000, 'Максимум 1000 символов'),
+        custom(isValidMessageLength, `Максимум ${MAX_MESSAGE_LENGTH} символов`),
       ],
     }),
     onSubmit: async (values) => {
