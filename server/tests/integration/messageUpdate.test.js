@@ -258,3 +258,84 @@ test('PATCH не позволяет изменить уже пересланну
     await destroyRecords([msg, receiver, sender]);
   }
 });
+
+test('PATCH запрещает редактирование скрытого отправителем сообщения', async () => {
+  let sender;
+  let receiver;
+  let token;
+  let msg;
+
+  try {
+    ({ sender, receiver, token, msg } = await setup());
+
+    const hideResponse = await fetch(`${baseUrl}/api/messages/${msg.id}/hide`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    assert.equal(hideResponse.status, 200);
+
+    const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ content: 'changed after hiding' }),
+    });
+
+    assert.equal(response.status, 404);
+
+    const body = await response.json();
+    assert.equal(body.code, 'MESSAGE_NOT_FOUND_OR_FORBIDDEN');
+
+    await msg.reload();
+    assert.equal(msg.content, 'original text');
+    assert.equal(msg.isEdited, false);
+    assert.equal(msg.deletedBySender, true);
+  } finally {
+    await destroyRecords([msg, receiver, sender]);
+  }
+});
+
+test('PATCH запрещает редактирование после очистки чата', async () => {
+  let sender;
+  let receiver;
+  let token;
+  let msg;
+
+  try {
+    ({ sender, receiver, token, msg } = await setup());
+
+    const clearResponse = await fetch(
+      `${baseUrl}/api/messages/clear/${receiver.id}`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+
+    assert.equal(clearResponse.status, 200);
+
+    const response = await fetch(`${baseUrl}/api/messages/${msg.id}/edit`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ content: 'changed after clearing' }),
+    });
+
+    assert.equal(response.status, 404);
+
+    const body = await response.json();
+    assert.equal(body.code, 'MESSAGE_NOT_FOUND_OR_FORBIDDEN');
+
+    await msg.reload();
+    assert.equal(msg.content, 'original text');
+    assert.equal(msg.isEdited, false);
+    assert.equal(msg.deletedBySender, true);
+  } finally {
+    await destroyRecords([msg, receiver, sender]);
+  }
+});
