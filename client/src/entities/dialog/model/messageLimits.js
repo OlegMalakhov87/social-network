@@ -1,3 +1,5 @@
+import { isWithinTextLimit } from '../../../shared/lib';
+
 export const MAX_MESSAGE_LENGTH = 2000;
 
 /**
@@ -7,4 +9,4 @@ export const MAX_MESSAGE_LENGTH = 2000;
  * @returns {boolean} Признак допустимой длины
  */
 export const isValidMessageLength = (content) =>
-  Array.from(content ?? '').length <= MAX_MESSAGE_LENGTH;
+  isWithinTextLimit(content, MAX_MESSAGE_LENGTH);

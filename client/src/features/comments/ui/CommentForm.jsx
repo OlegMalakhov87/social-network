@@ -1,7 +1,11 @@
+import {
+  isValidCommentLength,
+  MAX_COMMENT_LENGTH,
+} from '../../../entities/comment';
 import { useForm, useNotify } from '../../../shared/hooks';
 import {
+  custom,
   getApiErrorDisplay,
-  maxLength,
   minLength,
   required,
 } from '../../../shared/lib';
@@ -24,7 +28,7 @@ export const CommentForm = ({ onSubmit, currentUser }) => {
       text: [
         required('Напишите комментарий'),
         minLength(1, 'Минимально 1 символ'),
-        maxLength(2000, 'Максимум 2000 символов'),
+        custom(isValidCommentLength, `Максимум ${MAX_COMMENT_LENGTH} символов`),
       ],
     }),
     onSubmit: async (values) => {

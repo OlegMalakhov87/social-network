@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { getCommentActions } from '..';
 import { useExpandableText, useNotify } from '../../../shared/hooks';
 import { getApiErrorDisplay } from '../../../shared/lib';
 import {
@@ -19,6 +18,11 @@ import {
   TextArea,
 } from '../../../shared/ui';
 import { classNames, formatDate } from '../../../shared/utils';
+import { getCommentActions } from '../lib/getCommentActions';
+import {
+  isValidCommentLength,
+  MAX_COMMENT_LENGTH,
+} from '../model/commentLimits';
 
 import styles from './Comment.module.css';
 
@@ -72,19 +76,22 @@ export const Comment = ({
   });
 
   const handleSave = async () => {
-    if (
-      editText.trim() &&
-      comment.text.trim() !== editText.trim() &&
-      currentUserId
-    ) {
-      try {
-        await onEdit?.(comment.id, { text: editText.trim() });
-        setIsEditing(false);
-      } catch (error) {
-        notify.error(
-          getApiErrorDisplay(error, 'Ошибка обновления комментария')
-        );
-      }
+    const text = editText.trim();
+
+    if (!text || text === comment.text.trim() || !currentUserId) {
+      return;
+    }
+
+    if (!isValidCommentLength(text)) {
+      notify.error(`Максимум ${MAX_COMMENT_LENGTH} символов`);
+      return;
+    }
+
+    try {
+      await onEdit?.(comment.id, { text });
+      setIsEditing(false);
+    } catch (error) {
+      notify.error(getApiErrorDisplay(error, 'Ошибка обновления комментария'));
     }
   };
 

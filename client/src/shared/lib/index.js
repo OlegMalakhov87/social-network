@@ -9,4 +9,5 @@ export * from './fieldValidators'; // Проверяет строковые по
 export * from './fileValidators'; // Проверяет файлы перед загрузкой.
 export * from './mediaValidators'; // Проверяет длительность, разрешение и соотношение сторон медиафайлов.
 export { publishRealtimeReady, subscribeRealtimeReady } from './realtimeEvents'; // Сообщает о готовности авторизованного WebSocket.
+export { isWithinTextLimit } from './textLength'; // Проверяет длину текста по кодовым точкам Unicode.
 export * from './theme'; // Сохраняет предпочтение темы и применяет его к документу.
