@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 
+let activeLocks = 0;
+let previousOverflow = '';
+
 /**
- * Блокирует прокрутку страницы.
+ * Блокирует прокрутку страницы, пока существует хотя бы одна
+ * активная блокировка.
  *
  * @param {boolean} [locked=true] - Прокрутка заблокирована
  * @returns {void}
@@ -10,12 +14,19 @@ export function useLockBodyScroll(locked = true) {
   useEffect(() => {
     if (!locked) return;
 
-    const previousOverflow = document.body.style.overflow;
+    if (activeLocks === 0) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
 
-    document.body.style.overflow = 'hidden';
+    activeLocks += 1;
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      activeLocks -= 1;
+
+      if (activeLocks === 0) {
+        document.body.style.overflow = previousOverflow;
+      }
     };
   }, [locked]);
 }

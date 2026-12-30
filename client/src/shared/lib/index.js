@@ -11,3 +11,4 @@ export * from './mediaValidators'; // Проверяет длительност�
 export { publishRealtimeReady, subscribeRealtimeReady } from './realtimeEvents'; // Сообщает о готовности авторизованного WebSocket.
 export { isWithinTextLimit } from './textLength'; // Проверяет длину текста по кодовым точкам Unicode.
 export * from './theme'; // Сохраняет предпочтение темы и применяет его к документу.
+export { trapTabFocus } from './trapTabFocus'; // Удерживает переходы по Tab внутри диалога.

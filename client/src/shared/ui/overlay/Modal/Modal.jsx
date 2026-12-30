@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -6,6 +6,7 @@ import {
   useLockBodyScroll,
   useOutsideClick,
 } from '../../../hooks';
+import { trapTabFocus } from '../../../lib';
 import { Button } from '../../../ui';
 import { classNames } from '../../../utils';
 
@@ -42,6 +43,21 @@ export const Modal = ({
   contentClassName = '',
 }) => {
   const modalRef = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previousFocus = document.activeElement;
+
+    modalRef.current?.focus();
+
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, [isOpen]);
 
   useOutsideClick(modalRef, onClose, isOpen);
   useEscapeKey(onClose, isOpen && closeOnEscape);
@@ -68,11 +84,18 @@ export const Modal = ({
         )}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        tabIndex={-1}
+        onKeyDown={(event) => trapTabFocus(event, modalRef.current)}
         onClick={(e) => e.stopPropagation()}
       >
         {(title || onClose) && (
           <header className={styles.header}>
-            {title && <h2 className={styles.title}>{title}</h2>}
+            {title && (
+              <h2 id={titleId} className={styles.title}>
+                {title}
+              </h2>
+            )}
 
             <Button
               variant="ghost"

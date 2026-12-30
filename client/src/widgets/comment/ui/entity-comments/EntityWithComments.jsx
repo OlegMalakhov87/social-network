@@ -1,9 +1,4 @@
-import { useCallback, useRef } from 'react';
-
-import { CommentsSection } from '../..';
-import { useCommentsPanelInteraction } from '../../../../shared/hooks';
-
-import styles from './EntityWithComments.module.css';
+import { CommentsSection } from '../comments-section/CommentsSection';
 
 /**
  * Отображает сущность вместе с панелью комментариев.
@@ -12,11 +7,11 @@ import styles from './EntityWithComments.module.css';
  * @param {Object} props.entity - Комментируемая сущность
  * @param {string} props.targetType - Тип сущности
  * @param {Function} props.renderEntity - Отрисовка сущности
- * @param {boolean} props.isOpen - Признак открытой панели комментариев
- * @param {Function} props.onClose - Обработчик закрытия панели комментариев
+ * @param {boolean} props.isOpen - Признак открытой панели
+ * @param {Function} props.onClose - Закрывает панель
  * @param {Object} props.currentUser - Текущий пользователь
- * @param {Function} props.onCommentChange - Обработчик изменения комментариев
- * @returns {JSX.Element} Разметка сущности.
+ * @param {Function} props.onCommentChange - Обновляет число комментариев
+ * @returns {JSX.Element} Сущность и панель комментариев
  */
 export const EntityWithComments = ({
   entity,
@@ -27,34 +22,19 @@ export const EntityWithComments = ({
   onCommentChange,
   renderEntity,
 }) => {
-  const entityRef = useRef(null);
-  const commentsRef = useRef(null);
-
-  // Возвращает сущность, к которой возвращается фокус после закрытия комментариев.
-  const getReturnElement = useCallback(() => entityRef.current, []);
-
-  const { handleClose } = useCommentsPanelInteraction({
-    isOpen,
-    onClose,
-    panelRef: commentsRef,
-    getReturnElement,
-  });
-
   return (
-    <div ref={entityRef}>
+    <div>
       {renderEntity(entity)}
 
-      {isOpen && (
-        <div ref={commentsRef} className={styles.commentsSection}>
-          <CommentsSection
-            targetType={targetType}
-            targetId={entity.id}
-            currentUser={currentUser}
-            onChange={onCommentChange}
-            onClose={handleClose}
-          />
-        </div>
-      )}
+      <CommentsSection
+        isOpen={isOpen}
+        targetType={targetType}
+        targetId={entity.id}
+        commentsCount={entity.commentsCount}
+        currentUser={currentUser}
+        onChange={onCommentChange}
+        onClose={onClose}
+      />
     </div>
   );
 };

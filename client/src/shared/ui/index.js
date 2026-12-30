@@ -10,6 +10,7 @@ export { EntityInfoList } from './data-display/EntityInfoList/EntityInfoList'; /
 export { EntityMeta } from './data-display/EntityMeta/EntityMeta'; // Отображает краткие сведения о сущности.
 export { EntityStats } from './data-display/EntityStats/EntityStats'; // Отображает показатели сущности.
 export { Stat } from './data-display/Stat/Stat'; // Отображает один показатель.
+
 /** Обратная связь */
 export { Alert } from './feedback/Alert/Alert'; // Отображает предупреждение с заголовком и текстом.
 export { ConfirmDialog } from './feedback/ConfirmDialog/ConfirmDialog'; // Запрашивает подтверждение действия.
@@ -18,8 +19,8 @@ export { Loading } from './feedback/Loading/Loading'; // Отображает и
 export { PageLoader } from './feedback/PageLoader/PageLoader'; // Отображает загрузку страницы.
 export { Skeleton } from './feedback/Skeleton/Skeleton'; // Отображает каркас загрузки.
 export { SkeletonText } from './feedback/Skeleton/SkeletonText'; // Отображает каркас загрузки из нескольких строк.
-export { ToastProvider } from './feedback/Toast/ToastContext'; // Предоставляет всплывающие уведомления.
-export { useToast } from './feedback/Toast/ToastContext'; // Возвращает методы показа всплывающих уведомлений.
+export { ToastProvider, useToast } from './feedback/Toast/ToastContext'; // Предоставляет всплывающие уведомления.
+
 /** Формы */
 export { Checkbox } from './form/Checkbox/Checkbox'; // Отображает флажок с подписью.
 export { FileInput } from './form/FileInput/FileInput'; // Принимает файл и показывает ход загрузки.
@@ -28,6 +29,7 @@ export { SearchField } from './form/SearchField/SearchField'; // Отображ�
 export { SegmentedControl } from './form/SegmentedControl/SegmentedControl'; // Переключает один вариант из нескольких.
 export { Select } from './form/Select/Select'; // Отображает раскрывающийся список.
 export { TextArea } from './form/TextArea/TextArea'; // Отображает многострочное поле ввода.
+
 /** Раскладка */
 export { ActionsBar } from './layout/ActionsBar/ActionsBar'; // Отображает ряд кнопок действий.
 export { BaseCard } from './layout/BaseCard/BaseCard'; // Собирает карточку из заголовка, обложки и содержимого.
@@ -37,15 +39,20 @@ export { PageLayout } from './layout/PageLayout/PageLayout'; // Отобража
 export { SectionCard } from './layout/SectionCard/SectionCard'; // Отображает раздел страницы.
 export { Tabs } from './layout/Tabs/Tabs'; // Переключает вкладки.
 export { Toolbar } from './layout/Toolbar/Toolbar'; // Отображает панель инструментов.
+
 /** Медиа */
 export { MediaPreview } from './media/MediaPreview/MediaPreview'; // Показывает изображение и предварительный просмотр видео.
+
 /** Навигация */
 export { InfiniteScrollFooter } from './navigation/InfiniteScrollFooter/InfiniteScrollFooter'; // Отображает состояние подгрузки при прокрутке.
 export { ScrollNavigationButton } from './navigation/ScrollNavigationButton/ScrollNavigationButton'; // Прокручивает к началу или к форме.
 export { ScrollToTop } from './navigation/ScrollTop/ScrollToTop'; // Прокручивает страницу к началу при смене адреса.
+
 /** Наложения */
+export { BottomSheet } from './overlay/BottomSheet/BottomSheet'; // Отображает выезжающую снизу модальную панель.
 export { Dropdown } from './overlay/Dropdown/Dropdown'; // Отображает список сортировки.
 export { Modal } from './overlay/Modal/Modal'; // Отображает модальное окно.
+
 /** Базовые элементы */
 export { ActionChip } from './primitives/ActionChip/ActionChip'; // Отображает компактную кнопку действия.
 export { Avatar } from './primitives/Avatar/Avatar'; // Отображает аватар и индикатор присутствия.

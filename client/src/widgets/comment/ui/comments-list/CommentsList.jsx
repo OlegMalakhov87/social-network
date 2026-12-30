@@ -17,6 +17,7 @@ import styles from './CommentsList.module.css';
  *
  * @param {Object} props - Свойства компонента
  * @param {Array<Object>} [props.comments=[]] - Список комментариев
+ * @param {string} [props.sortKey='dateDesc'] - Ключ сортировки
  * @param {boolean} props.isLoading - Признак загрузки списка
  * @param {boolean} props.isLoadingMore - Признак загрузки следующей страницы
  * @param {boolean} props.hasMore - Признак наличия следующей страницы
@@ -32,6 +33,7 @@ import styles from './CommentsList.module.css';
  */
 export const CommentsList = ({
   comments = [],
+  sortKey = 'dateDesc',
   isLoading,
   isLoadingMore,
   hasMore,
@@ -51,15 +53,34 @@ export const CommentsList = ({
     onSuccess: () => navigate('/messages'),
   });
 
+  const chronological = sortKey === 'dateDesc';
+
   const loadMoreRef = useInfiniteScrollTrigger({
-    hasMore,
+    hasMore: hasMore && !isLoading && !error && comments.length > 0,
     isLoadingMore,
     onLoadMore: loadMore,
     rootRef: scrollRootRef,
+    rootMargin: chronological ? '80px 0px 0px 0px' : '300px',
   });
 
   // Показывает наложение, пока список обновляется при уже загруженных комментариях.
   const isRefetching = isLoading && comments.length > 0;
+
+  const historyControls = (
+    <>
+      <div ref={loadMoreRef} className={styles.loadMoreTrigger} />
+
+      {comments.length > 0 && (
+        <InfiniteScrollFooter
+          hasMore={hasMore}
+          isLoading={isLoadingMore}
+          error={error}
+          onRetry={loadMore}
+          endMessage="Вы просмотрели все комментарии"
+        />
+      )}
+    </>
+  );
 
   return (
     <>
@@ -74,32 +95,22 @@ export const CommentsList = ({
         onRetry={onRetry}
       >
         <div className={styles.list}>
-          {comments.map((comment) => {
-            return (
-              <Comment
-                key={comment.id}
-                comment={comment}
-                author={comment.author}
-                currentUserId={currentUser?.id}
-                onShareEntity={shareEntity}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                toggleLike={toggleLike}
-              />
-            );
-          })}
+          {chronological && historyControls}
 
-          <div ref={loadMoreRef} className={styles.loadMoreTrigger} />
-
-          {comments.length > 0 && (
-            <InfiniteScrollFooter
-              hasMore={hasMore}
-              isLoading={isLoadingMore}
-              error={error}
-              onRetry={loadMore}
-              endMessage="Вы просмотрели все комментарии"
+          {comments.map((comment) => (
+            <Comment
+              key={comment.id}
+              comment={comment}
+              author={comment.author}
+              currentUserId={currentUser?.id}
+              onShareEntity={shareEntity}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              toggleLike={toggleLike}
             />
-          )}
+          ))}
+
+          {!chronological && historyControls}
         </div>
       </ContentState>
 

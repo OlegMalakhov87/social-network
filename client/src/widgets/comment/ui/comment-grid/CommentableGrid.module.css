@@ -4,10 +4,6 @@
   gap: var(--space-4);
 }
 
-.commentsRow {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 576px) {
   .grid {
     grid-template-columns: 1fr;
