@@ -23,8 +23,6 @@ import {
 import { Profile } from '../../../widgets/user-profile';
 import { VideoPlayer } from '../../../widgets/video-player';
 
-import style from './ProfilePage.module.css';
-
 /**
  * Отображает страницу профиля.
  *
@@ -258,7 +256,7 @@ export const ProfilePage = () => {
 
   return (
     <ErrorBoundary>
-      <PageLayout className={style.profile}>
+      <PageLayout>
         <SectionCard>
           <Profile
             targetUser={targetUser}

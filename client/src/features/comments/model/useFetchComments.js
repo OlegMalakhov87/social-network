@@ -171,8 +171,13 @@ export const useFetchComments = ({
     [commentsItems, onlineMap]
   );
 
+  const displayItems = useMemo(
+    () => (sortKey === 'dateDesc' ? [...enrichedData].reverse() : enrichedData),
+    [enrichedData, sortKey]
+  );
+
   const comments = useNormalizedData({
-    items: enrichedData,
+    items: displayItems,
     normalizeFn: normalizeComments,
   });
 

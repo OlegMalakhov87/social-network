@@ -1,7 +1,4 @@
-import { useCallback, useRef } from 'react';
-
-import { CommentsSection } from '../..';
-import { useCommentsPanelInteraction } from '../../../../shared/hooks';
+import { CommentsSection } from '../comments-section/CommentsSection';
 
 import styles from './CommentableGrid.module.css';
 
@@ -11,12 +8,12 @@ import styles from './CommentableGrid.module.css';
  * @param {Object} props - Свойства компонента
  * @param {Array<Object>} [props.items=[]] - Элементы сетки
  * @param {Object|null} props.commentTarget - Открытая цель комментариев
- * @param {Function} props.onToggleComments - Обработчик открытия и закрытия комментариев
- * @param {Function} props.onCloseComments - Обработчик закрытия комментариев
+ * @param {Function} props.onToggleComments - Переключает комментарии
+ * @param {Function} props.onCloseComments - Закрывает комментарии
  * @param {Object} props.currentUser - Текущий пользователь
- * @param {Function} props.onCommentChange - Обработчик изменения комментариев
+ * @param {Function} props.onCommentChange - Обновляет число комментариев
  * @param {Function} props.renderItem - Отрисовка элемента сетки
- * @returns {JSX.Element} Разметка сетки.
+ * @returns {JSX.Element} Сетка с панелью комментариев
  */
 export const CommentableGrid = ({
   items = [],
@@ -27,42 +24,14 @@ export const CommentableGrid = ({
   onCommentChange,
   renderItem,
 }) => {
-  const commentsRef = useRef(null);
-  const itemRefs = useRef(new Map());
-
-  // Возвращает элемент, к которому возвращается фокус после закрытия комментариев.
-  const getReturnElement = useCallback(
-    () => itemRefs.current.get(commentTarget?.id),
-    [commentTarget?.id]
-  );
-
-  const { handleClose } = useCommentsPanelInteraction({
-    isOpen: Boolean(commentTarget),
-    onClose: onCloseComments,
-    panelRef: commentsRef,
-    getReturnElement,
-  });
+  const commentsCount = items.find(
+    (item) => item.id === commentTarget?.id
+  )?.commentsCount;
 
   return (
     <div className={styles.grid}>
       {items.map((item) => (
-        <div
-          key={item.id}
-          ref={
-            /**
-             * Сохраняет узел элемента и удаляет его при размонтировании.
-             *
-             * @param {HTMLElement|null} node - Узел элемента сетки
-             */
-            (node) => {
-              if (node) {
-                itemRefs.current.set(item.id, node);
-              } else {
-                itemRefs.current.delete(item.id);
-              }
-            }
-          }
-        >
+        <div key={item.id}>
           {renderItem({
             item,
             onToggleComments,
@@ -70,17 +39,15 @@ export const CommentableGrid = ({
         </div>
       ))}
 
-      {commentTarget && (
-        <div className={styles.commentsRow} ref={commentsRef}>
-          <CommentsSection
-            targetType={commentTarget.type}
-            targetId={commentTarget.id}
-            currentUser={currentUser}
-            onClose={handleClose}
-            onChange={onCommentChange}
-          />
-        </div>
-      )}
+      <CommentsSection
+        isOpen={Boolean(commentTarget)}
+        targetType={commentTarget?.type}
+        targetId={commentTarget?.id}
+        commentsCount={commentsCount}
+        currentUser={currentUser}
+        onChange={onCommentChange}
+        onClose={onCloseComments}
+      />
     </div>
   );
 };

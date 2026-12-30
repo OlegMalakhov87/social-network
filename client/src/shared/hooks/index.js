@@ -1,5 +1,4 @@
 export { useAbortableRequest } from './useAbortableRequest'; // Выполняет асинхронный запрос и отменяет предыдущий.
-export { useCommentsPanelInteraction } from './useCommentsPanelInteraction'; // Закрывает панель комментариев и возвращает прокрутку к исходному элементу.
 export { useEscapeKey } from './useEscapeKey'; // Вызывает обработчик при нажатии Escape.
 export { useExpandableText } from './useExpandableText'; // Раскрывает обрезанный текст и проверяет переполнение.
 export { useFilterControls } from './useFilterControls'; // Хранит фильтр, поиск и сортировку.

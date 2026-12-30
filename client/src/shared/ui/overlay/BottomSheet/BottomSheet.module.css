@@ -1,0 +1,104 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) - 1);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  --sheet-nav-width: var(--layout-nav-width);
+  --sheet-info-width: var(--layout-info-width);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-overlay);
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(
+    min(100vw, var(--container-width)) - var(--sheet-nav-width) -
+      var(--sheet-info-width) - 2 * var(--space-1) - 2 * var(--space-2)
+  );
+  max-width: 100%;
+  margin-left: calc(var(--sheet-nav-width) - var(--sheet-info-width));
+  height: min(85dvh, 820px);
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--shadow-xl);
+}
+
+.header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.footer {
+  flex: 0 0 auto;
+  padding: var(--space-3) var(--space-5);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border-secondary);
+  background: var(--surface-card);
+}
+
+@media (max-width: 1024px) {
+  .root {
+    --sheet-nav-width: var(--layout-nav-width-compact);
+    --sheet-info-width: var(--layout-info-width-compact);
+  }
+}
+
+@media (max-width: 768px) {
+  .panel {
+    height: 100dvh;
+    max-width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .header {
+    padding-top: calc(var(--space-3) + env(safe-area-inset-top));
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .footer {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+}

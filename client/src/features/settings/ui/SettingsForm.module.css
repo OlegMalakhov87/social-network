@@ -1,5 +1,7 @@
 .formWrapper {
+  width: 100%;
   max-width: 600px;
+  min-width: 0;
 }
 
 .sectionTitle {
@@ -23,8 +25,17 @@
 
 .fieldsGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--space-4);
+  min-width: 0;
+}
+
+.fieldsGrid > * {
+  min-width: 0;
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
 }
 
 .profileHeader {
@@ -86,15 +97,7 @@
     align-self: flex-end;
   }
 
-  .fieldsGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .halfWidth {
     grid-column: span 1;
-  }
-
-  .fullWidth {
-    grid-column: 1 / -1;
   }
 }

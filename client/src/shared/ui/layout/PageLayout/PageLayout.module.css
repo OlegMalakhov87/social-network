@@ -1,6 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
+  padding: var(--space-4);
   gap: var(--space-5);
   width: 100%;
   height: 100%;
@@ -55,6 +56,9 @@
 }
 
 @media (max-width: 768px) {
+  .page {
+    padding: var(--space-3);
+  }
 
   .header {
     flex-direction: column;
@@ -76,7 +80,8 @@
 
 @media (max-width: 576px) {
   .page {
-    gap: var(--space-4);
+    padding: var(--space-2);
+    gap: var(--space-3);
   }
 
   .header {

@@ -9,7 +9,9 @@ import {
   minLength,
   required,
 } from '../../../shared/lib';
-import { IconButton, Input } from '../../../shared/ui';
+import { IconButton, TextArea } from '../../../shared/ui';
+
+import styles from './CommentForm.module.css';
 
 /**
  * Отображает форму добавления комментария.
@@ -24,7 +26,7 @@ export const CommentForm = ({ onSubmit, currentUser }) => {
 
   const form = useForm({
     initialValues: { text: null, author: currentUser },
-    rules: (values) => ({
+    rules: () => ({
       text: [
         required('Напишите комментарий'),
         minLength(1, 'Минимально 1 символ'),
@@ -44,24 +46,40 @@ export const CommentForm = ({ onSubmit, currentUser }) => {
     },
   });
 
+  const handleKeyDown = (event) => {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+
+      if (!form.isSubmitting) {
+        form.submit(event);
+      }
+    }
+  };
+
   return (
-    <form onSubmit={form.submit}>
-      <Input
-        multiline={true}
-        {...form.register('text')}
-        placeholder="Что вы думаете по этому поводу?"
-        rows={1}
+    <form onSubmit={form.submit} className={styles.form}>
+      <div className={styles.field}>
+        <TextArea
+          {...form.register('text')}
+          className={styles.textarea}
+          placeholder="Что вы думаете по этому поводу?"
+          rows={1}
+          disabled={form.isSubmitting}
+          onKeyDown={handleKeyDown}
+        />
+      </div>
+
+      <IconButton
+        icon="➤"
+        size="lg"
+        variant="ghost"
+        type="submit"
         disabled={form.isSubmitting}
-        rightIcon={
-          <IconButton
-            icon="➤"
-            size="lg"
-            variant="ghost"
-            type="submit"
-            disabled={form.isSubmitting}
-            ariaLabel="Отправить комментарий"
-          />
-        }
+        ariaLabel="Отправить комментарий"
       />
     </form>
   );

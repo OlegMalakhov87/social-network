@@ -1,45 +1,45 @@
 .body {
-  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .scrollContainer {
-  max-height: 70vh;
-  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-x: hidden;
-  padding-bottom: var(--space-12);
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
 }
 
 .commentComposer {
-  position: sticky;
-  top: var(--space-1);
-  z-index: 2;
-  padding: var(--space-3);
+  flex: 0 0 auto;
+  padding: var(--space-3) var(--space-4);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--surface-card);
-  border-bottom: 1px solid var(--border-secondary);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
-  margin-bottom: var(--space-2);
+  border-top: 1px solid var(--border-secondary);
 }
 
-.scrollNavDock {
-  right: var(--space-2);
-  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+.commentCount {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 768px) {
   .scrollContainer {
-    max-height: 65vh;
-    padding-bottom: var(--space-10);
+    padding: var(--space-2);
   }
 
   .commentComposer {
-    padding: var(--space-2);
-    top: 0;
-    margin-bottom: var(--space-1);
-  }
-
-  .scrollNavDock {
-    right: var(--space-1);
-    bottom: calc(var(--space-1) + env(safe-area-inset-bottom));
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
   }
 }

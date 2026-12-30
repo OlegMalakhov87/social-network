@@ -74,3 +74,54 @@ test('Сохраняет введённый текст при ошибке от�
 
   expect(input).toHaveValue('Новый комментарий');
 });
+
+test('Отправляет комментарий по Enter', async () => {
+  const onSubmit = jest.fn().mockResolvedValue(undefined);
+
+  render(
+    <ToastProvider>
+      <CommentForm onSubmit={onSubmit} currentUser={{ id: 1 }} />
+    </ToastProvider>
+  );
+
+  const input = screen.getByPlaceholderText('Что вы думаете по этому поводу?');
+
+  fireEvent.change(input, {
+    target: { value: 'Комментарий по Enter' },
+  });
+
+  fireEvent.keyDown(input, {
+    key: 'Enter',
+    code: 'Enter',
+  });
+
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'Комментарий по Enter' })
+    );
+  });
+});
+
+test('Shift+Enter не отправляет комментарий', () => {
+  const onSubmit = jest.fn();
+
+  render(
+    <ToastProvider>
+      <CommentForm onSubmit={onSubmit} currentUser={{ id: 1 }} />
+    </ToastProvider>
+  );
+
+  const input = screen.getByPlaceholderText('Что вы думаете по этому поводу?');
+
+  fireEvent.change(input, {
+    target: { value: 'Первая строка' },
+  });
+
+  fireEvent.keyDown(input, {
+    key: 'Enter',
+    code: 'Enter',
+    shiftKey: true,
+  });
+
+  expect(onSubmit).not.toHaveBeenCalled();
+});
